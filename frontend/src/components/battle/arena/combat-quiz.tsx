@@ -9,7 +9,7 @@ export default function CombatQuiz({
   isTransitioning,
 }: {
   scene: QuizScenario;
-  onChoice: (isCorrect: boolean) => void;
+  onChoice: (optionId: number) => Promise<boolean>;
   isTransitioning: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -20,11 +20,16 @@ export default function CombatQuiz({
     setFeedback(null);
   }, [scene.id]);
 
-  const handleClick = (opt: QuizScenario['options'][number]) => {
+  const handleClick = async (opt: QuizScenario['options'][number]) => {
     if (isTransitioning || selectedId !== null) return;
     setSelectedId(opt.id);
-    setFeedback({ id: opt.id, isCorrect: opt.correct });
-    onChoice(opt.correct);
+    try {
+      const isCorrect = await onChoice(opt.id);
+      setFeedback({ id: opt.id, isCorrect });
+    } catch {
+      setSelectedId(null);
+      setFeedback(null);
+    }
   };
 
   return (
@@ -54,7 +59,6 @@ export default function CombatQuiz({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 relative z-10">
           {scene.options.map((opt) => {
-            console.log('opt', opt);
             const isSelected = selectedId === opt.id;
             const isFeedback = feedback?.id === opt.id;
             const isCorrectFeedback = isFeedback && feedback!.isCorrect;
@@ -70,8 +74,10 @@ export default function CombatQuiz({
             return (
               <button
                 key={opt.id}
+                type="button"
                 onClick={() => handleClick(opt)}
                 disabled={isTransitioning || selectedId !== null}
+                aria-pressed={isSelected}
                 className={`group relative flex flex-col items-start p-3 border transition-all duration-200 active:scale-[0.98] disabled:cursor-default ${borderClass}`}
               >
                 <span className="font-label-sm text-on-surface-variant mb-0.5 uppercase text-[8px]">

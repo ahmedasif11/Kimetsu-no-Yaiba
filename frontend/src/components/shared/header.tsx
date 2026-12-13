@@ -12,7 +12,7 @@ export default function Header() {
   const { player } = usePlayer();
   const { toggle } = useSidebarState();
   const [showNotifications, setShowNotifications] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(2);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const handleNotificationsOpen = () => {
     setShowNotifications(true);
@@ -44,7 +44,10 @@ export default function Header() {
         <div className="flex items-center gap-2 md:gap-4">
           {/* Notifications */}
           <button
+            type="button"
             onClick={handleNotificationsOpen}
+            aria-label="Open slayer communications"
+            aria-expanded={showNotifications}
             className="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center text-on-surface-variant hover:text-primary transition-all relative"
           >
             <span className="material-symbols-outlined text-[20px]">notifications</span>

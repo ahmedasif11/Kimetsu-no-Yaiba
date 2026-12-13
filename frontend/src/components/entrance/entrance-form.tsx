@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { safeRedirectPath } from '@/lib/auth/constants';
 
 function validateEmail(val: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
@@ -55,8 +56,7 @@ export default function EnrollmentForm() {
 
     toast.success('Spirit manifested! Welcome, Slayer.', { duration: 2000 });
     const urlParams = new URLSearchParams(window.location.search);
-    const redirectTo = urlParams.get('redirect') || '/dashboard';
-    router.push(redirectTo);
+    router.push(safeRedirectPath(urlParams.get('redirect')));
   };
 
   return (

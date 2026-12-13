@@ -9,7 +9,7 @@ Production-ready REST API built with Flask, MongoDB, and JWT auth.
 # 2. Copy .env and fill in your values
 cp .env .env.local
 
-# 3. Run the server (port 8000 by default)
+# 3. Run the server (port 5000 by default; override with PORT)
 cd backend
 python run.py
 
@@ -83,7 +83,7 @@ Routes → Services → Models
 | GET    | `/quiz/battle?tier=normal`  | JWT  | Questions for a battle tier     |
 | GET    | `/quiz/training`            | JWT  | Training questions              |
 | GET    | `/quiz/:id`                 | JWT  | Single question (no answer)     |
-| POST   | `/quiz/:id/verify`          | JWT  | Verify selected answer          |
+| POST   | `/quiz/:id/verify`          | JWT  | Re-check an answer already recorded in a session |
 
 ## Standard Response Format
 
@@ -189,5 +189,6 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 - [ ] Set `CORS_ORIGINS` to your frontend domain(s) only
 - [ ] Set `FLASK_ENV=production` and `FLASK_DEBUG=false`
 - [ ] Run with Gunicorn: `gunicorn -w 4 -b 0.0.0.0:8000 "app:create_app()"`
-- [ ] Add rate limiting (flask-limiter) for auth routes
 - [ ] Enable MongoDB authentication on the cluster
+
+`FLASK_ENV=production` refuses to boot when the secret keys are still the template values, debug is on, or `CORS_ORIGINS` is `*`. Auth routes are rate limited per process. Liveness: `GET /api/v1/health`. Uploaded avatars are served from `/api/v1/uploads/...`.

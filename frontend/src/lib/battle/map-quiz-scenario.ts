@@ -24,7 +24,8 @@ export function mapApiToScenario(q: QuizQuestion, idx: number): QuizScenario {
       id: opt.id,
       form: opt.form,
       name: opt.name,
-      correct: opt.correct,
+      // The server decides correctness when the strike is recorded.
+      correct: false,
     })),
   };
 }

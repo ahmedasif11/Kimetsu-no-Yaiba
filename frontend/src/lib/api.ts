@@ -79,6 +79,7 @@ export type ApiUser = {
   breathingStyle: 'flame' | 'water' | 'sun';
   level: number;
   xp: number;
+  xpInLevel?: number;
   xpToNextLevel: number;
   rank: string;
   rankNumeric: number;
@@ -145,6 +146,7 @@ export const userApi = {
     vitalityLevel: number;
     level: number;
     xp: number;
+    xpInLevel: number;
     xpToNextLevel: number;
     rank: string;
   }>>('/users/stats'),
@@ -156,7 +158,7 @@ export type QuizQuestion = {
   tier: string;
   bossAction: string;
   question: string;
-  options: { id: number; form: string; name: string; correct: boolean }[];
+  options: { id: number; form: string; name: string; correct?: boolean }[];
 };
 
 export type TrainingQuestion = {
@@ -164,7 +166,22 @@ export type TrainingQuestion = {
   tier: string;
   bossAction: string;
   question: string;
-  options: { id: number; form: string; name: string; correct: boolean }[];
+  options: { id: number; form: string; name: string; correct?: boolean }[];
+};
+
+export type BattleActionResult = {
+  isCorrect: boolean | null;
+  bossHp: number;
+  playerHp: number;
+  maxPlayerHp: number;
+  spiritEnergy: number;
+  combo: number;
+  phaseNum: number;
+  stage: 'active' | 'phase-transition' | 'victory' | 'defeated';
+  voltDashCooldown: number;
+  sunBurstCooldown: number;
+  round: number;
+  seq: number;
 };
 
 export const quizApi = {
@@ -206,13 +223,12 @@ export const battleApi = {
       playerLevel: number;
     }>>('/battles/sessions', { tier }),
   recordAction: (sessionId: string, data: {
-    questionId: string;
-    selectedOptionId: number;
-    isCorrect: boolean;
-    bossHp: number;
-    playerHp: number;
-    phaseNum: number;
-  }) => api.post(`/battles/sessions/${sessionId}/actions`, data),
+    seq: number;
+    questionId?: string;
+    selectedOptionId?: number;
+    abilityUsed?: 'volt_dash' | 'sun_burst';
+    phaseNum?: number;
+  }) => api.post<ApiSuccessResponse<BattleActionResult>>(`/battles/sessions/${sessionId}/actions`, data),
   completeSession: (sessionId: string, outcome: 'victory' | 'defeated', data: {
     bossHpFinal: number;
     playerHpFinal: number;

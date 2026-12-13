@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from ..models.training_session_model import TrainingSession, TrainingAnswer
 from ..models.quiz_question_model import QuizQuestion
@@ -21,22 +22,66 @@ def create_training_session(user: User) -> dict:
     }
 
 
+def phase_from_question(boss_action: str) -> int | None:
+    """Match the client's phase labels, for example 'Foundation — Phase 1'."""
+    match = re.search(r"phase\s*(\d)", boss_action or "", re.IGNORECASE)
+    if match:
+        return max(1, min(3, int(match.group(1))))
+    text = (boss_action or "").lower()
+    if "refinement" in text:
+        return 2
+    if "mastery" in text:
+        return 3
+    if "foundation" in text:
+        return 1
+    return None
+
+
+def _load_training_session(user: User, session_id: str):
+    from mongoengine.errors import ValidationError
+    try:
+        return TrainingSession.objects(id=session_id, user=user, outcome="in_progress").first()
+    except (ValidationError, TypeError, ValueError):
+        return None
+
+
+def _expected_answers() -> int:
+    phases = get_training_phases()
+    per_phase = get_questions_per_phase()
+    if not phases:
+        return per_phase * 3
+    return per_phase * len(phases)
+
+
 def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dict | None, list[str]]:
-    session = TrainingSession.objects(id=session_id, user=user, outcome="in_progress").first()
+    session = _load_training_session(user, session_id)
     if not session:
         return None, ["Training session not found or already ended."]
 
-    phase_num   = int(data.get("phaseNum", 1))
-    question_id = data.get("questionId", "")
+    question_id = str(data.get("questionId") or "")
     selected_id = data.get("selectedId")
+    if not question_id or selected_id is None or str(selected_id) == "":
+        return None, ["questionId and selectedId are required."]
 
+    if any(answer.question_id == question_id for answer in session.answers):
+        return None, ["That technique was already attempted."]
+    if len(session.answers) >= _expected_answers():
+        return None, ["Training session is already full."]
+
+    try:
+        question = QuizQuestion.objects(id=question_id, is_active=True, category="training").first()
+    except Exception:
+        question = None
+    if not question:
+        return None, ["Question not found."]
+    phase_num = phase_from_question(question.boss_action)
+    if phase_num is None:
+        return None, ["This technique is not assigned to a training phase."]
     phase_cfg = get_training_phase(phase_num)
-    xp_per_correct = phase_cfg.xp_per_correct if phase_cfg else 100
-
-    question = QuizQuestion.objects(id=question_id).first() if question_id else None
-    is_correct = False
-    if question and selected_id:
-        is_correct = any(str(o.id) == str(selected_id) and o.correct for o in question.options)
+    if not phase_cfg:
+        return None, ["Unknown training phase."]
+    xp_per_correct = phase_cfg.xp_per_correct
+    is_correct = any(str(o.id) == str(selected_id) and o.correct for o in question.options)
 
     xp_earned = xp_per_correct if is_correct else 0
 
@@ -58,14 +103,35 @@ def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dic
     return {"isCorrect": is_correct, "xpEarned": xp_earned}, []
 
 
+def _clamp_metric(value) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return 0.0
+    return max(0.0, min(100.0, number))
+
+
 def complete_training_session(user: User, session_id: str, data: dict) -> tuple[dict | None, list[str]]:
-    session = TrainingSession.objects(id=session_id, user=user, outcome="in_progress").first()
+    session = _load_training_session(user, session_id)
     if not session:
         return None, ["Training session not found or already ended."]
 
-    total_q = session.correct_count + session.incorrect_count + session.skipped_count
-    pct = session.correct_count / max(total_q, 1)
-    if pct == 1:
+    phases = get_training_phases()
+    per_phase = get_questions_per_phase()
+    expected = _expected_answers()
+    corrects_by_phase: dict[int, int] = {}
+    for answer in session.answers:
+        if answer.is_correct:
+            corrects_by_phase[answer.phase] = corrects_by_phase.get(answer.phase, 0) + 1
+
+    bonus = 0
+    for phase in phases:
+        if corrects_by_phase.get(phase.phase_num, 0) >= per_phase:
+            bonus += phase.phase_bonus or 0
+    session.total_xp_earned += bonus
+
+    pct = session.correct_count / max(expected, 1)
+    if expected > 0 and session.correct_count == expected:
         grade = "S"
     elif pct >= 0.83:
         grade = "A"
@@ -78,9 +144,10 @@ def complete_training_session(user: User, session_id: str, data: dict) -> tuple[
 
     session.outcome      = "complete"
     session.grade        = grade
-    session.precision    = float(data.get("precision", 0))
-    session.hr           = float(data.get("hr", 0))
-    session.spirit       = float(data.get("spirit", 0))
+    session.precision    = _clamp_metric(data.get("precision", 0))
+    session.hr           = _clamp_metric(data.get("hr", 0))
+    session.spirit       = _clamp_metric(data.get("spirit", 0))
+    session.total_questions = expected
     session.completed_at = datetime.utcnow()
     session.save()
 

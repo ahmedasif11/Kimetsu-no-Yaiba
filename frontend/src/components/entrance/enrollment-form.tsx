@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
-import { DEFAULT_AUTH_REDIRECT } from '@/lib/auth/constants';
+import { safeRedirectPath } from '@/lib/auth/constants';
 
 function validateEmail(val: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
@@ -39,9 +39,6 @@ export default function EnrollmentForm() {
     if (!password) {
       setPasswordError('Breathing Creed required');
       valid = false;
-    } else if (password.length < 6) {
-      setPasswordError('Creed must be at least 6 characters');
-      valid = false;
     } else {
       setPasswordError('');
     }
@@ -59,13 +56,11 @@ export default function EnrollmentForm() {
       await login(email, password);
       toast.success('Spirit manifested! Welcome back, Slayer.', { duration: 2000 });
       const urlParams = new URLSearchParams(window.location.search);
-      const redirectTo = urlParams.get('redirect') || DEFAULT_AUTH_REDIRECT;
-      router.replace(redirectTo);
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        'Authentication failed. Check your credentials.';
+      router.replace(safeRedirectPath(urlParams.get('redirect')));
+    } catch (err: unknown) {
+      const data = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
+      const detail = data?.errors?.find((item) => item.includes(' '));
+      const msg = detail || data?.message || 'Authentication failed. Check your credentials.';
       setApiError(msg);
       toast.error(msg);
     } finally {
@@ -106,6 +101,7 @@ export default function EnrollmentForm() {
 
         {apiError && (
           <div
+            role="alert"
             className="flex items-center gap-3 p-4 border text-sm"
             style={{
               borderColor: 'var(--error, #ffb4ab)',
@@ -141,14 +137,17 @@ export default function EnrollmentForm() {
               <input
                 id="identity"
                 type="email"
+                autoComplete="email"
                 placeholder="USERNAME@DOJO.COM"
+                aria-invalid={Boolean(emailError)}
+                aria-describedby={emailError ? 'identity-error' : undefined}
                 className="w-full bg-transparent border-none py-4 pl-8 focus:ring-0 font-label-sm uppercase tracking-wider text-white placeholder:text-white/30 outline-none"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); if (emailError) setEmailError(''); setApiError(''); }}
               />
             </div>
             {emailError && (
-              <p className="font-label-sm text-[10px] uppercase tracking-widest" style={{ color: 'var(--error, #ffb4ab)' }}>
+              <p id="identity-error" className="font-label-sm text-[10px] uppercase tracking-widest" style={{ color: 'var(--error, #ffb4ab)' }}>
                 {emailError}
               </p>
             )}
@@ -178,13 +177,17 @@ export default function EnrollmentForm() {
               <input
                 id="creed"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 placeholder="••••••••••••"
+                aria-invalid={Boolean(passwordError)}
+                aria-describedby={passwordError ? 'creed-error' : undefined}
                 className="w-full bg-transparent border-none py-4 pl-8 focus:ring-0 font-label-sm tracking-widest text-white placeholder:text-white/30 outline-none"
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); if (passwordError) setPasswordError(''); setApiError(''); }}
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 className="material-symbols-outlined transition-colors cursor-pointer"
                 style={{ color: 'var(--outline-variant)' }}
                 onClick={() => setShowPassword(!showPassword)}
@@ -193,7 +196,7 @@ export default function EnrollmentForm() {
               </button>
             </div>
             {passwordError && (
-              <p className="font-label-sm text-[10px] uppercase tracking-widest" style={{ color: 'var(--error, #ffb4ab)' }}>
+              <p id="creed-error" className="font-label-sm text-[10px] uppercase tracking-widest" style={{ color: 'var(--error, #ffb4ab)' }}>
                 {passwordError}
               </p>
             )}

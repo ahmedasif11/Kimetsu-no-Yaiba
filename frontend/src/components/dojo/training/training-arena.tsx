@@ -32,7 +32,6 @@ import {
   QUESTIONS_PER_PHASE,
   createInitialSession,
   createLogEntry,
-  evaluateAnswer,
   getCorrectAnswerFeedback,
   getIncorrectAnswerFeedback,
   getSkipFeedback,
@@ -68,6 +67,7 @@ export default function TrainingArena() {
 
   // ── Session tracking ───────────────────────────────────────────
   const sessionIdRef = useRef<string | null>(null);
+  const submittingRef = useRef(false);
 
   // ── Stage machine ──────────────────────────────────────────────
   const [stage, setStage] = useState<Stage>('active');
@@ -110,7 +110,9 @@ export default function TrainingArena() {
         }
       })
       .catch(() => {
-        // Non-fatal — training continues locally
+        if (!cancelled) {
+          toast.error('Could not open a training session. Refresh before answering.');
+        }
       });
     return () => { cancelled = true; };
   }, []);
@@ -130,19 +132,29 @@ export default function TrainingArena() {
   }, []);
 
   // ── Submit answer ──────────────────────────────────────────────
-  const handleSubmit = () => {
-    if (!selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
+  const handleSubmit = async () => {
+    if (submittingRef.current || !selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
+    if (!sessionIdRef.current) {
+      toast.error('Training session is not connected. Refresh and try again.');
+      return;
+    }
 
-    const isCorrect = evaluateAnswer(currentQuestion, selectedId);
+    submittingRef.current = true;
     const phase = currentPhase;
-
-    // Fire-and-forget: record answer in backend
-    if (sessionIdRef.current) {
-      trainingApi.submitAnswer(sessionIdRef.current, {
+    let isCorrect = false;
+    try {
+      const res = await trainingApi.submitAnswer(sessionIdRef.current, {
         phaseNum:   phase.phaseNum,
         questionId: String(currentQuestion.id),
         selectedId,
-      }).catch(() => {/* non-fatal */});
+      });
+      isCorrect = res.data.data.isCorrect;
+    } catch (err: unknown) {
+      const response = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
+      const detail = response?.errors?.find((item) => item.includes(' '));
+      toast.error(detail || response?.message || 'Could not record that technique.');
+      submittingRef.current = false;
+      return;
     }
 
     if (isCorrect) {
@@ -163,6 +175,7 @@ export default function TrainingArena() {
     }
 
     setSelectedId(null);
+    submittingRef.current = false;
 
     // ── LAST QUESTION LOGIC ──
     if (qIdxInPhase === QUESTIONS_PER_PHASE - 1) {
@@ -225,6 +238,7 @@ export default function TrainingArena() {
               updatePlayer({
                 level:            updated.level,
                 xp:               updated.xp,
+                xpInLevel:        updated.xpInLevel,
                 xpToNextLevel:    updated.xpToNextLevel,
                 rank:             updated.rank,
                 rankNumeric:      updated.rankNumeric,
@@ -247,10 +261,9 @@ export default function TrainingArena() {
       addLog({
         title: 'Ninth Form Manifested',
         meta: 'MASTERY ACHIEVED — SPIRIT SURGE',
-        xp: '+500 XP BONUS',
+        xp: 'Recorded with this session',
         type: 'success',
       });
-      addXP(500);
       setMetrics({ precision: 100, hr: 100, spirit: 100 });
       setAwakeningActive(true);
       window.setTimeout(() => {

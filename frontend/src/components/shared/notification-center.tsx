@@ -32,11 +32,15 @@ export default function NotificationsCenter({ isOpen, onClose }: { isOpen: boole
       )}
 
       <div
-        className={`fixed right-0 top-0 h-screen w-[420px] bg-surface-container-lowest/95 backdrop-blur-3xl z-[100] border-l border-outline-variant/30 transform transition-transform duration-500 ease-out ${
+        className={`fixed right-0 top-0 h-screen w-full max-w-[420px] bg-surface-container-lowest/95 backdrop-blur-3xl z-[100] border-l border-outline-variant/30 transform transition-transform duration-500 ease-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
+        role="dialog"
+        aria-modal={isOpen}
+        aria-hidden={!isOpen}
+        aria-label="Slayer communications"
       >
-        <div className="p-8 h-full flex flex-col">
+        <div className="p-6 md:p-8 h-full flex flex-col">
           {/* Header */}
           <div className="flex justify-between items-center mb-8 pb-6 border-b border-outline-variant/20">
             <div className="flex items-center gap-4">
@@ -50,7 +54,7 @@ export default function NotificationsCenter({ isOpen, onClose }: { isOpen: boole
                 </p>
               </div>
             </div>
-            <button onClick={onClose} className="text-on-surface-variant hover:text-white transition-colors p-1">
+            <button type="button" onClick={onClose} aria-label="Close communications" className="text-on-surface-variant hover:text-white transition-colors p-1">
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
