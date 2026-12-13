@@ -181,6 +181,23 @@ export type TrainingQuestion = {
   options: { id: number; form: string; name: string; correct?: boolean }[];
 };
 
+export type BattleActionResult = {
+  isCorrect: boolean | null;
+  bossHp: number;
+  playerHp: number;
+  maxPlayerHp: number;
+  spiritEnergy: number;
+  combo: number;
+  phaseNum: number;
+  stage: 'active' | 'phase-transition' | 'victory' | 'defeated';
+  voltDashCooldown: number;
+  sunBurstCooldown: number;
+  round: number;
+  seq: number;
+  reveal: AnswerReveal | null;
+  ability: string | null;
+};
+
 export const quizApi = {
   getBattleQuestions: (tier = 'normal') =>
     api.get<ApiSuccessResponse<QuizQuestion[]>>(`/quiz/battle?tier=${tier}`),
@@ -222,18 +239,12 @@ export const battleApi = {
       playerLevel: number;
     }>>('/battles/sessions', { tier }),
   recordAction: (sessionId: string, data: {
+    seq: number;
     questionId?: string;
     selectedOptionId?: number;
     abilityUsed?: 'volt_dash' | 'sun_burst';
-    bossHp: number;
-    playerHp: number;
-    phaseNum: number;
-  }) => api.post<ApiSuccessResponse<{
-    isCorrect: boolean;
-    round: number;
-    reveal: AnswerReveal | null;
-    ability: string | null;
-  }>>(`/battles/sessions/${sessionId}/actions`, data),
+    phaseNum?: number;
+  }) => api.post<ApiSuccessResponse<BattleActionResult>>(`/battles/sessions/${sessionId}/actions`, data),
   completeSession: (sessionId: string, outcome: 'victory' | 'defeated', data: {
     bossHpFinal: number;
     playerHpFinal: number;

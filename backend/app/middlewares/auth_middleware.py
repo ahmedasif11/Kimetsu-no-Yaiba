@@ -21,10 +21,10 @@ def jwt_required_user(fn):
                 }), 401
             kwargs["current_user"] = user
             return fn(*args, **kwargs)
-        except Exception as e:
+        except Exception:
             return jsonify({
                 "success": False,
-                "message": str(e),
+                "message": "Invalid or expired token",
                 "data": None,
                 "errors": ["AUTH_ERROR"],
             }), 401

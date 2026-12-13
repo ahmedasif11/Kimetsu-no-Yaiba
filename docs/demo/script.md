@@ -48,7 +48,7 @@ Open http://localhost:3000. The API is on port 5000. The web app proxies `/api` 
 
 1. Open the battle list and start Hand Demon. It is the only boss open at level 1. Rui needs level 3.
 2. Answer the questions. Hand Demon has four of them, and they repeat. A correct answer takes 20% off the boss. Five correct hits empty the bar.
-3. The health bars move while you answer. When the fight ends, the result follows the hits the server stored.
+3. The health bars follow the hit points the server returns after each answer. When the fight ends, the result follows those stored hits.
 4. After five recorded hits the victory page shows +300 XP. Opening `/battle/victory` in a tab that has no recorded win does not announce a win.
 5. A finish with no stored hits pays 0 XP and is not shown as a win. You do not need to perform that case in the demo. The test `test_no_actions_is_a_defeat_with_no_xp` covers it.
 

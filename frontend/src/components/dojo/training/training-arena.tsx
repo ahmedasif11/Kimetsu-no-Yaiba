@@ -72,6 +72,7 @@ export default function TrainingArena() {
 
   // ── Session tracking ───────────────────────────────────────────
   const sessionIdRef = useRef<string | null>(null);
+  const submittingRef = useRef(false);
 
   // ── Stage machine ──────────────────────────────────────────────
   const [stage, setStage] = useState<Stage>('active');
@@ -110,7 +111,10 @@ export default function TrainingArena() {
         }
       })
       .catch(() => {
-        if (!cancelled) sessionIdRef.current = null;
+        if (!cancelled) {
+          sessionIdRef.current = null;
+          toast.error('Could not open a training session. Refresh before answering.');
+        }
       });
     return () => { cancelled = true; };
   }, [moduleId]);
@@ -131,12 +135,13 @@ export default function TrainingArena() {
 
   // ── Submit answer ──────────────────────────────────────────────
   const handleSubmit = async () => {
-    if (!selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
+    if (submittingRef.current || !selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
     if (!sessionIdRef.current) {
       toast.error('The dojo session is not ready. Is the API running?');
       return;
     }
 
+    submittingRef.current = true;
     const phase = currentPhase;
     let isCorrect = false;
     let revealName = '';
@@ -150,10 +155,14 @@ export default function TrainingArena() {
       isCorrect = Boolean(res.data?.data?.isCorrect);
       revealName = res.data?.data?.reveal?.correctName ?? '';
       xpEarned = Number(res.data?.data?.xpEarned ?? 0);
-    } catch {
-      toast.error('That answer was not recorded.');
+    } catch (err: unknown) {
+      const response = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
+      const detail = response?.errors?.find((item) => item.includes(' '));
+      toast.error(detail || response?.message || 'That answer was not recorded.');
+      submittingRef.current = false;
       return;
     }
+    submittingRef.current = false;
 
     const phaseTotal = phaseXP[phaseIdx] + xpEarned;
     setPhaseXP((prev) => {

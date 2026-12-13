@@ -24,7 +24,7 @@ export default function AccountSession() {
           <p className="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-widest mb-1">
             Scroll Identity
           </p>
-          <p className="font-body-md text-sm text-on-surface break-all">{user.email}</p>
+          <p className="font-body-md text-sm text-on-surface break-all">{user.email || 'Linked slayer account'}</p>
         </div>
         <div>
           <p className="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-widest mb-1">

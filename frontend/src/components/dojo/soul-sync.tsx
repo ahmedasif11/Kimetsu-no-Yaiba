@@ -2,17 +2,14 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { usePlayer } from '@/components/providers/player-provider';
+import { levelProgressPercent } from '@/lib/progression';
 
 export default function SoulSync() {
   const pathname = usePathname();
   const router = useRouter();
   const { player } = usePlayer();
 
-  // API integration: player.xp and player.xpToNextLevel come from PlayerProvider
-  // which is backed by localStorage now and an API call later.
-  const intoLevel = player.xpInLevel ?? 0;
-  const needed = player.xpToNextLevel || 1;
-  const progress = player.level >= 10 ? 100 : Math.min(100, Math.round((intoLevel / needed) * 100));
+  const progress = levelProgressPercent(player.xpInLevel, player.xpToNextLevel);
 
   const handleViewSkillTree = () => {
     if (pathname === '/dojo') {
@@ -45,10 +42,10 @@ export default function SoulSync() {
         </div>
         <div className="flex justify-between mt-3">
           <span className="font-label-sm text-[10px] text-on-surface-variant uppercase">
-            This rank: {intoLevel.toLocaleString()} XP
+            This level: {player.xpInLevel.toLocaleString()} XP
           </span>
           <span className="font-label-sm text-[10px] text-on-surface-variant uppercase">
-            Next: {player.xpToNextLevel.toLocaleString()}
+            Next: {player.xpToNextLevel > 0 ? player.xpToNextLevel.toLocaleString() : 'MAX'}
           </span>
         </div>
       </div>

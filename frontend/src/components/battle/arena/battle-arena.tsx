@@ -29,12 +29,11 @@ import CombatQuiz, { type QuizVerdict } from './combat-quiz';
 import PlayerStats from './player-stats';
 
 import { usePlayer } from '@/components/providers/player-provider';
-import { battleApi } from '@/lib/api';
+import { battleApi, type BattleActionResult } from '@/lib/api';
 import {
   BOSS_CONFIGS,
   mapApiBossConfig,
   createInitialBattleState,
-  getBossPhaseNum,
   getBossPhaseConfig,
   createBattleLog,
   MAX_SPIRIT,
@@ -77,6 +76,10 @@ export default function BattleArena() {
   // ── Session tracking ───────────────────────────────────────────
   const sessionIdRef  = useRef<string | null>(null);
   const comboPeakRef  = useRef(0);
+  const seqRef        = useRef(1);
+  const actionLock    = useRef(false);
+  const playerLevelRef = useRef(player.level);
+  playerLevelRef.current = player.level;
 
   // ── State ──────────────────────────────────────────────────────
   const [bs, setBs] = useState<BattleState>(() =>
@@ -111,11 +114,12 @@ export default function BattleArena() {
         if (cancelled) return;
         const data = res.data.data;
         sessionIdRef.current = data.sessionId;
+        seqRef.current = 1;
         const raw = data.bossConfig as Parameters<typeof mapApiBossConfig>[0];
         if (raw?.id && raw?.phases?.length) {
           const cfg = mapApiBossConfig(raw);
           setBossConfig(cfg);
-          setBs(createInitialBattleState(cfg, data.playerLevel ?? player.level));
+          setBs(createInitialBattleState(cfg, data.playerLevel ?? playerLevelRef.current));
         }
       })
       .catch((err) => {
@@ -132,7 +136,7 @@ export default function BattleArena() {
     return () => {
       cancelled = true;
     };
-  }, [battleId, player.level, fallbackConfig]);
+  }, [battleId, fallbackConfig]);
 
   // ── Flash helper ───────────────────────────────────────────────
   const flash = useCallback(() => {
@@ -140,174 +144,121 @@ export default function BattleArena() {
     setTimeout(() => setFlashEffect(false), 180);
   }, []);
 
-  // ── Handle answer — the server grades the option ─────────────
+  const actionError = (err: unknown, fallback: string) => {
+    const response = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
+    const detail = response?.errors?.find((item) => item.includes(' '));
+    return detail || response?.message || fallback;
+  };
+
+  const applyCombat = useCallback((data: BattleActionResult) => {
+    if (data.combo > comboPeakRef.current) comboPeakRef.current = data.combo;
+    const phaseTransition = data.stage === 'phase-transition';
+    setBs((prev) => ({
+      ...prev,
+      stage: data.stage,
+      bossHP: data.bossHp,
+      playerHP: data.playerHp,
+      maxPlayerHP: data.maxPlayerHp || prev.maxPlayerHP,
+      spiritEnergy: data.spiritEnergy,
+      combo: data.combo,
+      round: data.round,
+      voltDashCooldown: data.voltDashCooldown,
+      sunBurstCooldown: data.sunBurstCooldown,
+      bossPhaseNum: phaseTransition ? prev.bossPhaseNum : (data.phaseNum as 1 | 2 | 3),
+      pendingPhaseNum: phaseTransition ? (data.phaseNum as 2 | 3) : null,
+    }));
+  }, []);
+
+  // ── Handle answer — server owns hit resolution ────────────────
   const handleChoice = useCallback(
     async (optionId: number) => {
-      if (bs.stage !== 'active' || isAnswering || !currentScene || !sessionIdRef.current) return;
+      if (bs.stage !== 'active' || isAnswering || actionLock.current || !currentScene || !sessionIdRef.current) {
+        return;
+      }
+      actionLock.current = true;
       setIsAnswering(true);
       flash();
 
-      let isCorrect = false;
-      let revealName = '';
       try {
         const res = await battleApi.recordAction(sessionIdRef.current, {
           questionId: currentScene.id,
           selectedOptionId: optionId,
-          bossHp: bs.bossHP,
-          playerHp: bs.playerHP,
+          seq: seqRef.current,
           phaseNum: bs.bossPhaseNum,
         });
-        isCorrect = Boolean(res.data?.data?.isCorrect);
-        revealName = res.data?.data?.reveal?.correctName ?? '';
-      } catch {
-        toast.error('The corps could not record that strike.');
-        setIsAnswering(false);
-        return;
-      }
-
-      setVerdict({ id: optionId, isCorrect, revealName });
-      if (!isCorrect) {
-        setGlitchEffect(true);
-        setTimeout(() => setGlitchEffect(false), 400);
-      }
-
-      setBs((prev) => {
-        if (prev.stage !== 'active') return prev;
-        const phase = getBossPhaseConfig(prev.bossPhaseNum, bossConfig);
-        let newBossHP = prev.bossHP;
-        let newPlayerHP = prev.playerHP;
-        let newSpirit = prev.spiritEnergy;
-        let newCombo = prev.combo;
-
-        if (isCorrect) {
-          newBossHP = Math.max(0, newBossHP - phase.bossDmgPerCorrect);
-          newSpirit = Math.min(MAX_SPIRIT, newSpirit + 1);
-          newCombo = newCombo + 1;
+        const data = res.data.data;
+        seqRef.current = data.seq + 1;
+        setVerdict({
+          id: optionId,
+          isCorrect: Boolean(data.isCorrect),
+          revealName: data.reveal?.correctName ?? '',
+        });
+        if (!data.isCorrect) {
+          setGlitchEffect(true);
+          setTimeout(() => setGlitchEffect(false), 400);
+        }
+        applyCombat(data);
+        if (data.stage === 'active' || data.stage === 'phase-transition') {
+          setTimeout(() => {
+            setVerdict(null);
+            setScenarioIdx((i) => i + 1);
+            setIsAnswering(false);
+            actionLock.current = false;
+          }, 1200);
         } else {
-          newPlayerHP = Math.max(0, newPlayerHP - phase.playerDmgPerWrong);
-          newSpirit = Math.max(0, newSpirit - 1);
-          newCombo = 0;
+          setIsAnswering(false);
+          actionLock.current = false;
         }
-
-        if (newCombo > comboPeakRef.current) comboPeakRef.current = newCombo;
-
-        const newVoltCD = Math.max(0, prev.voltDashCooldown - 1);
-        const newSunCD = Math.max(0, prev.sunBurstCooldown - 1);
-        const newRound = prev.round + 1;
-
-        if (newPlayerHP <= 0) {
-          return { ...prev, stage: 'defeated', playerHP: 0, spiritEnergy: 0, combo: 0, round: newRound, voltDashCooldown: newVoltCD, sunBurstCooldown: newSunCD };
-        }
-        if (newBossHP <= 0) {
-          return { ...prev, stage: 'victory', bossHP: 0, spiritEnergy: newSpirit, combo: newCombo, round: newRound, voltDashCooldown: newVoltCD, sunBurstCooldown: newSunCD };
-        }
-
-        const nextPhaseNum = getBossPhaseNum(newBossHP, bossConfig);
-        if (nextPhaseNum > prev.bossPhaseNum) {
-          return {
-            ...prev,
-            stage: 'phase-transition',
-            bossPhaseNum: prev.bossPhaseNum,
-            bossHP: newBossHP,
-            playerHP: newPlayerHP,
-            spiritEnergy: newSpirit,
-            combo: newCombo,
-            round: newRound,
-            voltDashCooldown: newVoltCD,
-            sunBurstCooldown: newSunCD,
-            pendingPhaseNum: nextPhaseNum as 2 | 3,
-          };
-        }
-
-        return {
-          ...prev,
-          bossHP: newBossHP,
-          playerHP: newPlayerHP,
-          spiritEnergy: newSpirit,
-          combo: newCombo,
-          round: newRound,
-          voltDashCooldown: newVoltCD,
-          sunBurstCooldown: newSunCD,
-        };
-      });
-
-      setTimeout(() => {
-        setVerdict(null);
-        setScenarioIdx((i) => i + 1);
+      } catch (err) {
         setIsAnswering(false);
-      }, 1200);
+        actionLock.current = false;
+        toast.error(actionError(err, 'Strike could not be recorded'));
+      }
     },
-    [bs.stage, bs.bossHP, bs.playerHP, bs.bossPhaseNum, isAnswering, bossConfig, flash, currentScene]
+    [bs.stage, bs.bossPhaseNum, isAnswering, flash, currentScene, applyCombat]
   );
 
-  // ── Volt Dash — recorded before the HP change, so a killing blow is saved ──
-  const handleVoltDash = useCallback(async () => {
-    if (!sessionIdRef.current || bs.stage !== 'active') return;
+  const castAbility = useCallback(async (
+    ability: 'volt_dash' | 'sun_burst',
+    log: { text: string; sub: string }
+  ) => {
+    if (bs.stage !== 'active' || isAnswering || actionLock.current || !sessionIdRef.current) return;
+    actionLock.current = true;
+    setIsAnswering(true);
+    try {
+      const res = await battleApi.recordAction(sessionIdRef.current, {
+        abilityUsed: ability,
+        seq: seqRef.current,
+      });
+      const data = res.data.data;
+      seqRef.current = data.seq + 1;
+      addLog({ ...log, type: 'ability' });
+      flash();
+      applyCombat(data);
+    } catch (err) {
+      toast.error(actionError(err, 'Ability failed'));
+    } finally {
+      setIsAnswering(false);
+      actionLock.current = false;
+    }
+  }, [bs.stage, isAnswering, addLog, flash, applyCombat]);
+
+  const handleVoltDash = useCallback(() => {
     if (bs.spiritEnergy < VOLT_DASH_SPIRIT_COST || bs.voltDashCooldown > 0) return;
-
-    const newBossHP = Math.max(0, bs.bossHP - VOLT_DASH_DAMAGE);
-    const newSpirit = bs.spiritEnergy - VOLT_DASH_SPIRIT_COST;
-    try {
-      await battleApi.recordAction(sessionIdRef.current, {
-        abilityUsed: 'volt_dash',
-        bossHp: newBossHP,
-        playerHp: bs.playerHP,
-        phaseNum: bs.bossPhaseNum,
-      });
-    } catch {
-      toast.error('Volt Dash was not recorded.');
-      return;
-    }
-
-    addLog({ text: 'VOLT DASH', sub: `-${VOLT_DASH_DAMAGE}% Boss HP · ${VOLT_DASH_COOLDOWN}-turn cooldown`, type: 'ability' });
-    flash();
-    setBs((prev) => {
-      if (prev.stage !== 'active') return prev;
-      if (newBossHP <= 0) {
-        return { ...prev, stage: 'victory', bossHP: 0, spiritEnergy: newSpirit, voltDashCooldown: VOLT_DASH_COOLDOWN };
-      }
-      const nextPhaseNum = getBossPhaseNum(newBossHP, bossConfig);
-      if (nextPhaseNum > prev.bossPhaseNum) {
-        return { ...prev, stage: 'phase-transition', bossHP: newBossHP, spiritEnergy: newSpirit, voltDashCooldown: VOLT_DASH_COOLDOWN, pendingPhaseNum: nextPhaseNum as 2 | 3 };
-      }
-      return { ...prev, bossHP: newBossHP, spiritEnergy: newSpirit, voltDashCooldown: VOLT_DASH_COOLDOWN };
+    castAbility('volt_dash', {
+      text: 'VOLT DASH',
+      sub: `-${VOLT_DASH_DAMAGE}% Boss HP · ${VOLT_DASH_COOLDOWN}-turn cooldown`,
     });
-  }, [addLog, bossConfig, bs, flash]);
+  }, [bs.spiritEnergy, bs.voltDashCooldown, castAbility]);
 
-  // ── Sun Burst ──────────────────────────────────────────────────
-  const handleSunBurst = useCallback(async () => {
-    if (!sessionIdRef.current || bs.stage !== 'active' || !sunBurstUnlocked) return;
-    if (bs.spiritEnergy < SUN_BURST_SPIRIT_COST || bs.sunBurstCooldown > 0) return;
-
-    const newBossHP = Math.max(0, bs.bossHP - SUN_BURST_DAMAGE);
+  const handleSunBurst = useCallback(() => {
+    if (!sunBurstUnlocked || bs.spiritEnergy < SUN_BURST_SPIRIT_COST || bs.sunBurstCooldown > 0) return;
     const healAmt = Math.round(bs.maxPlayerHP * (SUN_BURST_HEAL_PCT / 100));
-    const newPlayerHP = Math.min(bs.maxPlayerHP, bs.playerHP + healAmt);
-    try {
-      await battleApi.recordAction(sessionIdRef.current, {
-        abilityUsed: 'sun_burst',
-        bossHp: newBossHP,
-        playerHp: newPlayerHP,
-        phaseNum: bs.bossPhaseNum,
-      });
-    } catch {
-      toast.error('Sun Burst was not recorded.');
-      return;
-    }
-
-    addLog({ text: 'SUN BURST ULTIMATE', sub: `-${SUN_BURST_DAMAGE}% Boss HP · +${healAmt} HP restored · ${SUN_BURST_COOLDOWN}-turn cooldown`, type: 'ability' });
-    flash();
-    setBs((prev) => {
-      if (prev.stage !== 'active') return prev;
-      if (newBossHP <= 0) {
-        return { ...prev, stage: 'victory', bossHP: 0, playerHP: newPlayerHP, spiritEnergy: 0, combo: prev.combo + 5, sunBurstCooldown: SUN_BURST_COOLDOWN };
-      }
-      const nextPhaseNum = getBossPhaseNum(newBossHP, bossConfig);
-      if (nextPhaseNum > prev.bossPhaseNum) {
-        return { ...prev, stage: 'phase-transition', bossHP: newBossHP, playerHP: newPlayerHP, spiritEnergy: 0, combo: prev.combo + 5, sunBurstCooldown: SUN_BURST_COOLDOWN, pendingPhaseNum: nextPhaseNum as 2 | 3 };
-      }
-      return { ...prev, bossHP: newBossHP, playerHP: newPlayerHP, spiritEnergy: 0, combo: prev.combo + 5, sunBurstCooldown: SUN_BURST_COOLDOWN };
+    castAbility('sun_burst', {
+      text: 'SUN BURST ULTIMATE',
+      sub: `-${SUN_BURST_DAMAGE}% Boss HP · +${healAmt} HP restored · ${SUN_BURST_COOLDOWN}-turn cooldown`,
     });
-  }, [addLog, bossConfig, bs, flash, sunBurstUnlocked]);
+  }, [sunBurstUnlocked, bs.spiritEnergy, bs.sunBurstCooldown, bs.maxPlayerHP, castAbility]);
 
   // ── Phase transition auto-advance ─────────────────────────────
   const transitionHandledRef = useRef(false);
@@ -339,12 +290,32 @@ export default function BattleArena() {
     if (bs.stage !== 'victory' && bs.stage !== 'defeated') return;
     endHandledRef.current = true;
 
-    const preview = bs.stage === 'victory' ? 'victory' : 'defeated';
-    addLog({
-      text: 'RECORDING',
-      sub: 'The server is scoring the hits it stored',
-      type: preview === 'victory' ? 'success' : 'error',
-    });
+    const outcome    = bs.stage === 'victory' ? 'victory' : 'defeated';
+    const bossHpFinal   = bs.bossHP;
+    const playerHpFinal = bs.playerHP;
+    const comboPeak     = comboPeakRef.current;
+
+    const persistResult = async () => {
+      if (!sessionIdRef.current) {
+        syncFromServer();
+        return;
+      }
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const res = await battleApi.completeSession(sessionIdRef.current, outcome, {
+            bossHpFinal,
+            playerHpFinal,
+            comboPeak,
+          });
+          return res;
+        } catch (err) {
+          lastError = err;
+          await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+        }
+      }
+      throw lastError ?? new Error('Could not save the battle');
+    };
 
     if (!sessionIdRef.current) {
       toast.error('This fight was not recorded.');
@@ -352,14 +323,15 @@ export default function BattleArena() {
       return;
     }
 
-    battleApi.completeSession(sessionIdRef.current, preview, {
-      bossHpFinal: bs.bossHP,
-      playerHpFinal: bs.playerHP,
-      comboPeak: comboPeakRef.current,
-    })
+    persistResult()
       .then((res) => {
-        const result = res.data?.data;
-        const updated = result?.updatedPlayer;
+        if (!res) {
+          router.push('/battle');
+          return;
+        }
+        const payload = res.data?.data;
+        const updated = payload?.updatedPlayer;
+        const awarded = payload?.outcome === 'victory';
         if (updated) {
           updatePlayer({
             level:           updated.level,
@@ -374,18 +346,20 @@ export default function BattleArena() {
             totalBattles:    updated.totalBattles,
           });
         }
-        if (result?.outcome === 'victory') {
+        if (awarded) {
           sessionStorage.setItem(LAST_BATTLE_KEY, JSON.stringify({
-            xpEarned: result.xpEarned,
+            xpEarned: payload.xpEarned,
             rank: updated?.rank ?? '',
             level: updated?.level ?? 1,
             bossName: bossConfig.name,
           }));
-          toast.success(`Victory recorded. +${result.xpEarned} XP`);
+          addLog({ text: 'VICTORY', sub: `+${payload.xpEarned} XP`, type: 'success' });
+          toast.success(`Victory recorded. +${payload.xpEarned} XP`, { duration: 2000 });
           router.push('/battle/victory');
           return;
         }
-        toast.error('Defeated — the record awards no XP');
+        addLog({ text: 'DEFEATED', sub: 'The record awards no XP', type: 'error' });
+        toast.error('Defeated — the record awards no XP', { duration: 2000 });
         router.push('/battle');
       })
       .catch(() => {

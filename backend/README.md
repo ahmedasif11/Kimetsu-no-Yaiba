@@ -85,7 +85,7 @@ Portraits and banners are image URLs stored on the profile. The API does not acc
 | GET    | `/quiz/battle?tier=normal`  | JWT  | Questions for a battle tier     |
 | GET    | `/quiz/training?module=`    | JWT  | Questions for one drill. A locked module is refused |
 | GET    | `/quiz/:id`                 | JWT  | Single question (no answer)     |
-| POST   | `/quiz/:id/verify`          | JWT  | Verify selected answer          |
+| POST   | `/quiz/:id/verify`          | JWT  | Re-check an answer already recorded in a session |
 
 ## Standard Response Format
 
@@ -192,5 +192,6 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 - [ ] Set `CORS_ORIGINS` to your frontend domain(s) only
 - [ ] Set `FLASK_ENV=production` and `FLASK_DEBUG=false`
 - [ ] Run with Gunicorn on the same port the web app expects: `gunicorn -w 4 -b 0.0.0.0:5000 "app:create_app()"`
-- [ ] Add rate limiting (flask-limiter) for auth routes
 - [ ] Enable MongoDB authentication on the cluster
+
+`FLASK_ENV=production` refuses to boot when the secret keys are still the template values, debug is on, or `CORS_ORIGINS` is `*`. Auth routes are rate limited per process. Liveness: `GET /api/v1/health`. Uploaded avatars are served from `/api/v1/uploads/...`.

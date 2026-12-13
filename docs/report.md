@@ -19,7 +19,7 @@ The combat loop is the learning mechanic. Each hit is a multiple-choice question
 
 In a drill, the screen shows a short study note first. The note describes the idea and does not name the correct option. The player then picks a form. The server checks the stored key, tells the player whether the pick was right, and only then names the form. Six questions make one drill. The summary shows the grade and the experience the server saved.
 
-In a boss fight the same pattern is the attack. A correct form removes a slice of the boss's health. A wrong form costs the slayer health. The bars on screen move so the player can see the cost of the last answer. When the fight ends, the server ignores any victory flag in the request and replays the hits it stored. Experience is paid only if that replay actually beats the boss.
+In a boss fight the same pattern is the attack. A correct form removes a slice of the boss's health. A wrong form costs the slayer health. The bars on screen follow the hit points the server returns after each answer. When the fight ends, the server ignores any victory flag in the request and uses the hit points it already stored. Experience is paid only if that record actually beats the boss.
 
 The loop is there so reading the note and remembering the form are what move the game forward. A guess that the server marks wrong does not pay, and a request that claims a win without stored hits pays nothing.
 
@@ -35,7 +35,7 @@ A correct answer pays the phase rate from the seed: 100, then 150, then 200 XP, 
 
 Each phase also carries a `phaseBonus` (75, 100, and 150). The session response includes it. The XP added at the end does not.
 
-**Boss.** Four bosses, unlocked by level: Hand Demon at 1, Rui at 3, Enmu at 5, Akaza at 8. The server refuses to start a locked fight. Hand Demon loses 20% health per correct hit, so five correct hits empty the bar and pay 300 XP. The four Hand Demon questions repeat until the fight ends. During the fight the health bars move in the browser. The result page follows the server replay. A completion with no stored hits is a defeat, pays 0 XP, and the victory page does not announce a win.
+**Boss.** Four bosses, unlocked by level: Hand Demon at 1, Rui at 3, Enmu at 5, Akaza at 8. The server refuses to start a locked fight. Hand Demon loses 20% health per correct hit, so five correct hits empty the bar and pay 300 XP. The four Hand Demon questions repeat until the fight ends. During the fight the health bars follow the server. The result page opens only after a recorded win. A completion with no stored hits is a defeat, pays 0 XP, and the victory page does not announce a win.
 
 **Leaderboard and settings.** The landing hall and the in-app board read the live season ranking. Settings save the name, title, affiliation, breathing style, portrait address, and banner address.
 
@@ -45,7 +45,7 @@ Detail of the collections and of which rule lives where is in [architecture.md](
 
 The API is a Flask application factory in `backend/app/__init__.py`. Blueprints stay thin. Services hold the rules. MongoEngine documents are the collections listed in the architecture note. Passwords are bcrypt hashes. Sessions use JWT access and refresh tokens.
 
-`backend/app/services/training_service.py` grades a drill from the answers stored on the session. `backend/app/services/battle_resolution.py` replays a fight from those stored hits, including Volt Dash (15% boss health) and Sun Burst (25% boss health and a 15% heal) when the action was recorded. `backend/app/utils/helpers.py` turns total XP into a level and a rank. Leaving a level costs `int(500 × 1.4 ^ (level − 1))` XP, up to level 10, Hashira.
+`backend/app/services/training_service.py` grades a drill from the answers stored on the session. The phase and the XP for each answer come from the question text, not from a phase number sent by the browser. `backend/app/services/battle_resolver.py` resolves each hit, and completion reads the hit points that call stored. `backend/app/services/battle_resolution.py` replays the same damage numbers, including Volt Dash (15% boss health) and Sun Burst (25% boss health and a 15% heal). `backend/app/utils/helpers.py` turns total XP into a level and a rank. Leaving a level costs `int(500 × 1.4 ^ (level − 1))` XP, up to level 10, Hashira.
 
 The web app is Next.js 15 (App Router) and React 19. `frontend/src/lib/api.ts` calls the API. Next rewrites `/api` to the Flask process on port 5000. The drill screen and the arena both wait for the server's grade before they move on. The victory page reads a value written in this browser tab only after the server returned a win.
 
@@ -55,7 +55,7 @@ GitHub Actions (`.github/workflows/tests.yml`) runs the pytest suite on Python 3
 
 ## Tests
 
-The suite is ten tests. They do not need MongoDB. They call the replay function, the question serializer, the rank function, and the drill level gate. One test calls `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` with stand-in questions, so those routes are checked without MongoDB.
+The suite is 24 tests. They do not need MongoDB. Ten of them call the replay function, the question serializer, the rank function, and the drill level gate. One of those calls `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` with stand-in questions, so those routes are checked without MongoDB. Fourteen more, in `tests/test_core_rules.py`, check XP inside the current level, boss phase changes, ability spirit costs, question-cycle repeats, training phase labels, hidden answers, profile URL checks, and the production boot guard.
 
 Run from `backend/`:
 
@@ -63,7 +63,7 @@ Run from `backend/`:
 python -m pytest
 ```
 
-On Python 3.12.3, with pytest 9.2.0, that command reported **10 passed**.
+On Python 3.12.3, with pytest 9.2.0, that command reported **24 passed**.
 
 | Test | What it checks |
 | --- | --- |
@@ -78,7 +78,7 @@ On Python 3.12.3, with pytest 9.2.0, that command reported **10 passed**.
 | `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` | Level 1 can start breathing and cannot start sword. Level 2 can start sword and cannot start focus. Level 3 can start focus. |
 | `test_fetching_and_verifying_a_drill_question_follows_the_level_gate` | `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` refuse sword below level 2 and focus below level 3. Level 2 may open sword, level 3 may open focus, and breathing is open at level 1. A question with no module is not refused. A refusal does not return the prompt or the answer, and it does not award XP. |
 
-These ten tests do not grade a drill and do not open a browser. The drill total of 900 XP follows from the seeded rates (2 × 100 + 2 × 150 + 2 × 200) and from `complete_training_session`, which adds only the per-answer XP. Hand Demon still pays 300 XP.
+These tests do not grade a drill and do not open a browser. The drill total of 900 XP follows from the seeded rates (2 × 100 + 2 × 150 + 2 × 200) and from `complete_training_session`, which adds only the per-answer XP. Hand Demon still pays 300 XP.
 
 ### Browser walkthrough
 
@@ -94,11 +94,11 @@ A browser walkthrough of this branch was run against MongoDB on localhost, seede
 - `phase_bonus` came back with the session and was not added to the experience.
 - The health bars moved during the fight. The result page followed the server.
 
-That walkthrough is the source for the drill grade, the card locks, the victory page, the leaderboard, and settings. This document pass re-ran the tests (ten passed). It did not repeat the browser session. The server refusal of a locked drill is `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` and `test_fetching_and_verifying_a_drill_question_follows_the_level_gate`, not a new browser check. MongoDB is not installed in the environment where these notes were written, so there are no new screenshots. The steps are in [demo/script.md](demo/script.md).
+That walkthrough is the source for the drill grade, the card locks, the victory page, the leaderboard, and settings. This merge re-ran the tests (24 passed) and the frontend typecheck. It did not repeat the browser session. The server refusal of a locked drill is `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` and `test_fetching_and_verifying_a_drill_question_follows_the_level_gate`, not a new browser check. MongoDB is not installed in the environment where these notes were written, so there are no new screenshots. The steps are in [demo/script.md](demo/script.md).
 
 ## Limitations
 
-**Health bars during a fight are a preview.** The arena moves boss health and slayer health in the browser, using the same damage numbers as the seed, after the server has said whether the answer was correct. Spirit cost and ability cooldowns are checked only in the browser. The result, the experience, and the victory page follow the server replay of stored hits. If the preview and the replay ever disagreed, the page the player is sent to would follow the replay.
+**Health bars follow the server.** Each answer and ability is resolved in `battle_resolver.py`. The arena applies the hit points, spirit, and cooldowns that response returns. Spirit cost, cooldowns, and the level-3 gate on Sun Burst are checked on the server. Completing the fight ignores any outcome in the request and uses the hit points already stored. The victory page opens only after that response says the fight was won.
 
 **The phase bonus is not paid.** Starting a drill returns `phaseBonus` for Foundation (75), Refinement (100), and Mastery (150). Completing the drill adds only the per-answer XP. A perfect run is 900 XP, not 900 plus those bonuses.
 

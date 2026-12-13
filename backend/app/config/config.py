@@ -17,6 +17,10 @@ class Config:
 
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
 
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload limit
+    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "uploads")
+    ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+
     BCRYPT_LOG_ROUNDS = int(os.getenv("BCRYPT_LOG_ROUNDS", "12"))
 
 
@@ -33,3 +37,23 @@ config_map = {
     "production":  ProductionConfig,
     "default":     DevelopmentConfig,
 }
+
+_INSECURE_SECRETS = {
+    "",
+    "change-me-in-production",
+    "jwt-secret-change-me",
+    "change-me-32-chars-minimum",
+}
+
+
+def assert_safe_runtime(config_class) -> None:
+    """Refuse to boot a production process that is still using template secrets."""
+    if os.getenv("FLASK_ENV", "development") != "production":
+        return
+    if config_class.DEBUG:
+        raise RuntimeError("Production startup refused: set FLASK_DEBUG=false.")
+    if config_class.SECRET_KEY in _INSECURE_SECRETS or config_class.JWT_SECRET_KEY in _INSECURE_SECRETS:
+        raise RuntimeError("Production startup refused: set unique SECRET_KEY and JWT_SECRET_KEY.")
+    origins = [origin.strip() for origin in config_class.CORS_ORIGINS]
+    if not origins or "*" in origins:
+        raise RuntimeError("Production startup refused: set CORS_ORIGINS to the frontend origin.")

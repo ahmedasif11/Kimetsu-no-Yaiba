@@ -17,6 +17,7 @@ backend/
     test_battle_resolution.py    replay of a fight
     test_questions_and_rank.py   hidden answers and rank math
     test_training_locks.py       sword and focus level gates, including one question
+    test_core_rules.py           phase changes, abilities, question cycles, profile URLs
   app/
     __init__.py                  application factory and blueprints
     config/                      environment
@@ -25,7 +26,7 @@ backend/
     models/                      MongoEngine documents
     routes/                      HTTP only
       auth/  users/  battles/  training/  leaderboard/  quiz/
-      uploads/                   empty package, not registered
+      uploads/                   serves files stored by the avatar route
     services/                    the rules
     utils/                       response envelope, validators, rank math
 
@@ -33,7 +34,7 @@ frontend/
   src/app/                       pages (App Router)
   src/components/                screens
   src/lib/api.ts                 HTTP client
-  src/lib/battle/                fight preview and boss fallbacks
+  src/lib/battle/                fight state and boss fallbacks
   src/lib/dojo/                  drill cards, phases, question mapping
 ```
 
@@ -104,13 +105,15 @@ One perfect drill is 900 XP, which is enough to reach level 2, so the sword card
 
 Hand Demon has four questions. The arena repeats them until the fight ends, so the fifth hit is the first question again. Five correct hits are 5 × 20% = 100%, which empties the boss bar.
 
-During the fight the browser moves the health bars. After each answer the server says whether it was correct, and the bars step by the damage in the table. Volt Dash removes 15% from the boss. Sun Burst removes 25% and heals 15% of the slayer's max HP. Spirit cost, cooldowns, and the level-3 gate on the Sun Burst button are checked in the browser. If an ability was stored on the session, the server replay counts that damage too.
+Each answer and ability is resolved on the server. The arena sends the chosen option and applies the hit points, spirit, combo, phase, and cooldowns the server returns. Volt Dash costs 2 spirit, removes 15% from the boss, and then waits 3 turns. Sun Burst costs 6 spirit, requires level 3, removes 25%, and heals 15% of the slayer's max HP. A battle question cannot be repeated until the current pool has been used once. Hand Demon's four questions therefore come around again for the fifth hit.
 
-Finishing calls `POST /api/v1/battles/sessions/:id/complete`. The body may include an outcome and hit points. The server ignores them. `resolve_battle` in `backend/app/services/battle_resolution.py` walks the stored hits from full health and decides the result:
+Finishing calls `POST /api/v1/battles/sessions/:id/complete`. The body may include an outcome and hit points. The server ignores them and uses the hit points it already stored.
 
-- The boss is beaten only when the replay reaches 0 boss HP and the slayer still has HP. The reward is that boss's victory XP. Hand Demon pays 300. The slayer's demon count goes up by one.
-- No stored hits is a defeat, boss HP stays at 100, and the XP is 0.
+- The boss is beaten only when those stored hit points are 0 and the slayer still has HP. The reward is that boss's victory XP. Hand Demon pays 300. The slayer's demon count, duels won, and missions cleared each go up by one.
+- No stored hits is a defeat and the XP is 0.
 - Nine wrong answers on Hand Demon drop a level-1 slayer (max HP is 800 + 100 × level, so 900). The XP is 0.
+
+`resolve_battle` in `backend/app/services/battle_resolution.py` replays the same damage numbers from a list of stored hits. The tests use that function. The live session uses `backend/app/services/battle_resolver.py` one action at a time, and completion reads the hit points that resolver stored.
 
 The victory page reads `sessionStorage` key `kng-last-battle`. The arena writes that key only after the server returns `outcome: "victory"`. Opening `/battle/victory` with nothing stored does not announce a win. The numbers on that page are the XP, rank, level, and boss name from that recorded win.
 
@@ -122,7 +125,7 @@ After a drill, a battle, or a profile save, the server upserts that slayer's row
 
 ### Settings
 
-`PATCH /api/v1/users/profile` stores the slayer name, title, affiliation, breathing style, portrait URL, and banner URL. The same save updates the leaderboard row. There is no file upload. `backend/app/routes/uploads` is an empty package and is not registered.
+`PATCH /api/v1/users/profile` stores the slayer name, title, affiliation, breathing style, portrait URL, and banner URL. A portrait URL must be an uploaded path or `https`. `POST /api/v1/users/avatar` stores the file under a random name, and `GET /api/v1/uploads/...` serves it. The same profile save updates the leaderboard row.
 
 ## Where each rule lives
 
@@ -132,11 +135,11 @@ After a drill, a battle, or a profile save, the server upserts that slayer's row
 | Style carried from the landing card | Browser puts `?style=` on the signup URL. The server stores the style the form submits |
 | Sword locked until level 2, focus until level 3 | Server, when the questions are loaded, when one drill question is fetched or verified, and when the session starts. The dojo cards use the same levels |
 | Boss locked until its required level | Server, when the session starts |
-| Answer key hidden until the player commits | Server. The public payload has no `correct` flag. `reveal` comes back with the graded answer |
+| Answer key hidden until the player commits | Server. The public payload has no `correct` flag. `reveal` comes back with the graded drill or battle answer. `POST /quiz/:id/verify` only confirms an attempt already stored |
 | Drill grade and drill XP | Server, from the answers it stored. The summary shows that grade and that total |
 | `phaseBonus` | Returned when a drill session starts. Never added to XP |
-| Health bars, spirit, and ability cooldowns during a fight | Browser. The bars are a preview that uses the same damage numbers as the seed |
-| Win, defeat, battle XP, demons slain | Server replay of stored hits. A posted victory with no hits pays 0 XP |
+| Health bars, spirit, and ability cooldowns during a fight | Server, on each recorded action. The arena applies the state the server returns |
+| Win, defeat, battle XP, demons slain | Server, from the hit points it stored. A posted victory with no hits pays 0 XP |
 | Victory page | Browser shows it only after the server recorded a win in this tab |
 | Rank and level | Server, from total XP, in `compute_level_and_rank` |
 | Leaderboard order | Server, by XP for `season-1` |

@@ -163,15 +163,18 @@ export function getPlayerMaxHP(level: number): number {
   return 800 + level * 100;
 }
 
-/** Which phase the boss is in. A phase lasts while HP is still above its floor. */
+/** Phase the boss is still inside: the first phase whose floor has not been crossed. */
 export function getBossPhaseNum(
   bossHP: number,
   config: BossConfig
 ): 1 | 2 | 3 {
-  for (const phase of config.phases) {
-    if (bossHP > phase.hpFloor) return phase.phaseNum;
+  const phases = [...config.phases].sort((a, b) => a.phaseNum - b.phaseNum);
+  for (const phase of phases) {
+    if (bossHP > phase.hpFloor) {
+      return phase.phaseNum;
+    }
   }
-  return config.phases[config.phases.length - 1].phaseNum;
+  return phases[phases.length - 1]?.phaseNum ?? 1;
 }
 
 /** Get a phase config object from bossPhaseNum */

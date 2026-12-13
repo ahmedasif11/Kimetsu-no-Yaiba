@@ -63,7 +63,7 @@ class User(Document):
             "level":            self.level,
             "xp":               self.xp,
             "xpInLevel":        progress["xp_in_level"],
-            "xpToNextLevel":    self.xp_to_next_level,
+            "xpToNextLevel":    progress["xp_to_next_level"],
             "spiritEnergy":     self.spirit_energy,
             "maxSpiritEnergy":  self.max_spirit_energy,
             "breathingStyle":   self.breathing_style,

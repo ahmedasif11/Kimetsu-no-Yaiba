@@ -65,8 +65,10 @@ export default function CombatQuiz({
             return (
               <button
                 key={opt.id}
+                type="button"
                 onClick={() => handleClick(opt.id)}
                 disabled={isTransitioning || Boolean(verdict)}
+                aria-pressed={showMark}
                 className={`group relative flex flex-col items-start p-3 border transition-all duration-200 active:scale-[0.98] disabled:cursor-default ${borderClass}`}
               >
                 <span className="font-label-sm text-on-surface-variant mb-0.5 uppercase text-[8px]">
