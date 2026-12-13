@@ -52,7 +52,8 @@ Quiz responses omit the answer key. `POST /battles/sessions/:id/complete` ignore
 | GET    | `/users/profile`   | JWT  | Get full profile      |
 | PATCH  | `/users/profile`   | JWT  | Update profile fields |
 | GET    | `/users/stats`     | JWT  | Combat stats summary  |
-| POST   | `/users/avatar`    | JWT  | Upload avatar image   |
+
+Portraits and banners are image URLs stored on the profile. The API does not accept file uploads.
 
 ### Battles
 | Method | Path                                    | Auth | Description              |

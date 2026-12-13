@@ -1,8 +1,3 @@
-import os
-from werkzeug.utils import secure_filename
-from flask import current_app
-
-
 SLAYER_RANKS = {
     1:  {"rank": "Mizunoto",   "rankNumeric": 1},
     2:  {"rank": "Mizunoe",    "rankNumeric": 2},
@@ -50,20 +45,3 @@ def compute_level_and_rank(current_xp: int) -> dict:
         "rank":             rank_info["rank"],
         "rank_numeric":     rank_info["rankNumeric"],
     }
-
-
-def allowed_file(filename: str) -> bool:
-    return (
-        "." in filename
-        and filename.rsplit(".", 1)[1].lower()
-        in current_app.config["ALLOWED_EXTENSIONS"]
-    )
-
-
-def save_upload(file, subfolder: str = "avatars") -> str:
-    filename   = secure_filename(file.filename)
-    dest_dir   = os.path.join(current_app.config["UPLOAD_FOLDER"], subfolder)
-    os.makedirs(dest_dir, exist_ok=True)
-    filepath   = os.path.join(dest_dir, filename)
-    file.save(filepath)
-    return filepath

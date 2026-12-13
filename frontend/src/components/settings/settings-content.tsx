@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import AuraManifest from './aura-manifest';
 import ProfileBanner from './profile-banner';
 import SlayerIdentity from './slayer-identity';
-import AuditorySynthesis from './auditory-synthesis';
 import AccountSession from './account-session';
 import { useAuth } from '@/components/providers/auth-provider';
 import { usePlayer } from '@/components/providers/player-provider';
@@ -78,7 +77,6 @@ export default function SettingsContent() {
         </div>
         <div className="col-span-12 lg:col-span-7 space-y-gutter">
           <SlayerIdentity />
-          <AuditorySynthesis />
         </div>
       </div>
 

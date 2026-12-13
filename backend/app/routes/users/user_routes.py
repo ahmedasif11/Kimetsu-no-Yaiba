@@ -28,22 +28,3 @@ def update_my_profile(current_user):
 @jwt_required_user
 def get_stats(current_user):
     return success_response(get_stats_summary(current_user), "Stats retrieved")
-
-
-@users_bp.post("/avatar")
-@jwt_required_user
-def upload_avatar(current_user):
-    from flask import current_app
-    from ...utils.helpers import allowed_file, save_upload
-    if "file" not in request.files:
-        return error_response("No file provided", ["MISSING_FILE"], 400)
-    file = request.files["file"]
-    if not file.filename:
-        return error_response("Empty filename", ["EMPTY_FILENAME"], 400)
-    if not allowed_file(file.filename):
-        return error_response("File type not allowed", ["INVALID_FILE_TYPE"], 415)
-    filepath = save_upload(file, subfolder="avatars")
-    current_user.avatar_url = f"/{filepath}"
-    current_user.save()
-    upsert_player_entry(current_user)
-    return success_response({"avatarUrl": current_user.avatar_url}, "Avatar uploaded", 201)

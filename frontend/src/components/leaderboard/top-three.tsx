@@ -37,15 +37,6 @@ function styleColor(style: string): string {
   return 'text-on-surface-variant';
 }
 
-const FALLBACK_TOPS: TopEntry[] = [
-  { rank: 1, name: 'Rengoku_Fan_99', breathingStyle: 'Flame Breathing',   xp: 120400, xpFormatted: '120,400' },
-  { rank: 2, name: 'Kyo-Slayer',     breathingStyle: 'Mist Breathing',    xp: 98200,  xpFormatted: '98,200'  },
-  { rank: 3, name: 'Zen_Static',     breathingStyle: 'Thunder Breathing', xp: 85700,  xpFormatted: '85,700'  },
-];
-
-// Display order on screen: rank2, rank1(center, scaled), rank3
-const DISPLAY_ORDER = [1, 0, 2]; // index into sorted top3
-
 export default function TopThree() {
   const { data: raw, isLoading } = useQuery({
     queryKey: ['leaderboard-top'],
@@ -56,7 +47,7 @@ export default function TopThree() {
     retry: 1,
   });
 
-  const tops: TopEntry[] = (raw && Array.isArray(raw) && raw.length >= 3)
+  const tops: TopEntry[] = (raw && Array.isArray(raw))
     ? raw.slice(0, 3).map((item: any, i: number) => ({
         rank:           item.rank ?? i + 1,
         name:           item.slayerName || item.name || 'Unknown',
@@ -65,7 +56,7 @@ export default function TopThree() {
         xp:             item.xp ?? 0,
         xpFormatted:    item.xpFormatted ?? (item.xp ?? 0).toLocaleString(),
       }))
-    : FALLBACK_TOPS;
+    : [];
 
   if (isLoading) {
     return (
@@ -77,10 +68,17 @@ export default function TopThree() {
     );
   }
 
-  // Arrange: rank-2 left, rank-1 center, rank-3 right
-  const left   = tops[1]; // rank 2
-  const center = tops[0]; // rank 1
-  const right  = tops[2]; // rank 3
+  if (tops.length === 0) {
+    return (
+      <section className="mb-20 relative z-10">
+        <p className="text-center font-body-md text-on-surface-variant">
+          No slayer has earned experience yet. A finished drill or a recorded win appears here.
+        </p>
+      </section>
+    );
+  }
+
+  const ordered = tops.length === 3 ? [tops[1], tops[0], tops[2]] : tops;
 
   const Card = ({
     entry,
@@ -130,13 +128,10 @@ export default function TopThree() {
   );
 
   return (
-    <section className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20 items-end relative z-10">
-      {/* rank 2 — left */}
-      <div className="order-2 md:order-1"><Card entry={left}   center={false} /></div>
-      {/* rank 1 — center, scaled up */}
-      <div className="order-1 md:order-2"><Card entry={center} center={true}  /></div>
-      {/* rank 3 — right */}
-      <div className="order-3 md:order-3"><Card entry={right}  center={false} /></div>
+    <section className={`grid grid-cols-1 ${tops.length === 3 ? 'md:grid-cols-3' : tops.length === 2 ? 'md:grid-cols-2' : ''} gap-8 mb-20 items-end relative z-10`}>
+      {ordered.map((entry) => (
+        <Card key={entry.rank} entry={entry} center={entry.rank === 1 && tops.length === 3} />
+      ))}
     </section>
   );
 }

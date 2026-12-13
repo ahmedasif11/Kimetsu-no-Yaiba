@@ -17,10 +17,6 @@ class Config:
 
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
 
-    MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB upload limit
-    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", "uploads")
-    ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
-
     BCRYPT_LOG_ROUNDS = int(os.getenv("BCRYPT_LOG_ROUNDS", "12"))
 
 
