@@ -52,9 +52,53 @@ export default function PhaseSynthesis({ formData, updateForm, errors = {} }: Pr
         </div>
       </section>
 
-      <p className="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-widest">
-        The name, breathing style, title, and affiliation above are stored with the account.
-      </p>
+      {/* ── Aura Calibration ───────────────────────────── */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="w-1 h-7 rounded-full" style={{ backgroundColor: 'var(--accent-color)' }} />
+          <h3 className="font-label-sm text-[13px] uppercase tracking-[0.25em] text-on-surface/80">
+            Aura Calibration
+          </h3>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <label className="font-label-sm text-[10px] text-outline/60 uppercase tracking-widest">Aura Intensity</label>
+              <span className="font-label-sm text-[11px] font-bold" style={{ color: 'var(--accent-color)' }}>
+                {formData.auraIntensity}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={formData.auraIntensity}
+              onChange={(e) => updateForm({ auraIntensity: parseInt(e.target.value) })}
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+              style={{ accentColor: 'var(--accent-color)' }}
+            />
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <label className="font-label-sm text-[10px] text-outline/60 uppercase tracking-widest">Background Bloom</label>
+              <span className="font-label-sm text-[11px] font-bold text-secondary">
+                {formData.backgroundBloom}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={formData.backgroundBloom}
+              onChange={(e) => updateForm({ backgroundBloom: parseInt(e.target.value) })}
+              className="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+              style={{ accentColor: 'var(--accent-color)' }}
+            />
+          </div>
+        </div>
+      </section>
 
       {/* ── Final Vow ────────────────────────────────────── */}
       <section className="space-y-4">
@@ -104,7 +148,7 @@ export default function PhaseSynthesis({ formData, updateForm, errors = {} }: Pr
               I accept the Hashira Code of Conduct
             </p>
             <p className="font-label-sm text-[10px] text-outline/50 uppercase tracking-widest leading-relaxed">
-              Confirm to create the account. This box is not stored as a separate record.
+              Violation of sacred tenets leads to immediate expulsion from the Academy and the Corps.
             </p>
           </div>
         </label>

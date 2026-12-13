@@ -38,8 +38,8 @@ export default function SlayerIdentity() {
       toast.error('Enter a new creed to revise');
       return;
     }
-    if (password.length < 8) {
-      toast.error('Creed must be at least 8 characters');
+    if (password.length < 6) {
+      toast.error('Creed must be at least 6 characters');
       return;
     }
 

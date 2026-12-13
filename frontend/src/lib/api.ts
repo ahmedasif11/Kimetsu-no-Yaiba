@@ -79,7 +79,6 @@ export type ApiUser = {
   breathingStyle: 'flame' | 'water' | 'sun';
   level: number;
   xp: number;
-  xpInLevel?: number;
   xpToNextLevel: number;
   rank: string;
   rankNumeric: number;
@@ -124,7 +123,6 @@ export const authApi = {
     affiliation?: string;
     title?: string;
     avatarUrl?: string;
-    bannerUrl?: string;
   }) => api.post<ApiSuccessResponse<AuthResponse>>('/auth/register', data),
 
   me: () => api.get<ApiSuccessResponse<ApiUser>>('/auth/me'),
@@ -147,64 +145,33 @@ export const userApi = {
     vitalityLevel: number;
     level: number;
     xp: number;
-    xpInLevel: number;
     xpToNextLevel: number;
     rank: string;
   }>>('/users/stats'),
 };
 
 // Actual API response shape for quiz questions (options include correct field)
-export type AnswerReveal = {
-  correctOptionId: number | null;
-  correctForm: string;
-  correctName: string;
-  lesson: string;
-};
-
 export type QuizQuestion = {
   id: string;
   tier: string;
-  module?: string;
-  lesson?: string;
   bossAction: string;
   question: string;
-  options: { id: number; form: string; name: string; correct?: boolean }[];
+  options: { id: number; form: string; name: string; correct: boolean }[];
 };
 
 export type TrainingQuestion = {
   id: string;
   tier: string;
-  module?: string;
-  lesson?: string;
   bossAction: string;
   question: string;
-  options: { id: number; form: string; name: string; correct?: boolean }[];
-};
-
-export type BattleActionResult = {
-  isCorrect: boolean | null;
-  bossHp: number;
-  playerHp: number;
-  maxPlayerHp: number;
-  spiritEnergy: number;
-  combo: number;
-  phaseNum: number;
-  stage: 'active' | 'phase-transition' | 'victory' | 'defeated';
-  voltDashCooldown: number;
-  sunBurstCooldown: number;
-  round: number;
-  seq: number;
-  reveal: AnswerReveal | null;
-  ability: string | null;
+  options: { id: number; form: string; name: string; correct: boolean }[];
 };
 
 export const quizApi = {
   getBattleQuestions: (tier = 'normal') =>
     api.get<ApiSuccessResponse<QuizQuestion[]>>(`/quiz/battle?tier=${tier}`),
-  getTrainingQuestions: (module?: string) =>
-    api.get<ApiSuccessResponse<TrainingQuestion[]>>('/quiz/training', {
-      params: module ? { module } : undefined,
-    }),
+  getTrainingQuestions: () =>
+    api.get<ApiSuccessResponse<TrainingQuestion[]>>('/quiz/training'),
   verifyAnswer: (questionId: string, selectedOptionId: number) =>
     api.post<ApiSuccessResponse<{ isCorrect: boolean }>>(`/quiz/${questionId}/verify`, { selectedOptionId }),
 };
@@ -239,12 +206,13 @@ export const battleApi = {
       playerLevel: number;
     }>>('/battles/sessions', { tier }),
   recordAction: (sessionId: string, data: {
-    seq: number;
-    questionId?: string;
-    selectedOptionId?: number;
-    abilityUsed?: 'volt_dash' | 'sun_burst';
-    phaseNum?: number;
-  }) => api.post<ApiSuccessResponse<BattleActionResult>>(`/battles/sessions/${sessionId}/actions`, data),
+    questionId: string;
+    selectedOptionId: number;
+    isCorrect: boolean;
+    bossHp: number;
+    playerHp: number;
+    phaseNum: number;
+  }) => api.post(`/battles/sessions/${sessionId}/actions`, data),
   completeSession: (sessionId: string, outcome: 'victory' | 'defeated', data: {
     bossHpFinal: number;
     playerHpFinal: number;
@@ -261,30 +229,25 @@ export const battleApi = {
 };
 
 export const trainingApi = {
-  createSession: (module: string) =>
-    api.post<ApiSuccessResponse<{ sessionId: string; module: string; phases: unknown[]; questionsPerPhase: number }>>(
-      '/training/sessions',
-      { module },
-    ),
+  createSession: () =>
+    api.post<ApiSuccessResponse<{ sessionId: string; phases: unknown[]; questionsPerPhase: number }>>('/training/sessions'),
   submitAnswer: (sessionId: string, data: {
     phaseNum: number;
     questionId: string;
-    selectedId?: string;
-    skipped?: boolean;
+    selectedId: string;
   }) =>
-    api.post<ApiSuccessResponse<{
-      isCorrect: boolean;
-      xpEarned: number;
-      skipped?: boolean;
-      reveal: AnswerReveal;
-    }>>(`/training/sessions/${sessionId}/answers`, data),
-  completeSession: (sessionId: string) =>
+    api.post<ApiSuccessResponse<{ isCorrect: boolean; xpEarned: number }>>(`/training/sessions/${sessionId}/answers`, data),
+  completeSession: (sessionId: string, data: {
+    precision: number;
+    hr: number;
+    spirit: number;
+  }) =>
     api.post<ApiSuccessResponse<{
       sessionId: string;
       grade: string;
       totalXpEarned: number;
       updatedPlayer: ApiUser;
-    }>>(`/training/sessions/${sessionId}/complete`, {}),
+    }>>(`/training/sessions/${sessionId}/complete`, data),
   getHistory: (page = 1) =>
     api.get(`/training/history?page=${page}&per_page=10`),
 };

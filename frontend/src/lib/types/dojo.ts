@@ -7,9 +7,7 @@ export interface TrainingQuestion {
   id: string;
   title: string;
   text: string;
-  lesson?: string;
   options: TrainingOption[];
-  /** Empty until the server grades the answer. */
   correct: string;
   phase: string;
   phaseNum: 1 | 2 | 3;

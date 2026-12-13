@@ -16,31 +16,9 @@ export function isProtectedPath(pathname: string): boolean {
   return true;
 }
 
-/** Only same-app paths. Blocks protocol-relative and external redirects. */
-export function safeRedirectPath(value?: string | null, fallback = DEFAULT_AUTH_REDIRECT): string {
-  if (!value) return fallback;
-  let path = value.trim();
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-    return fallback;
-  }
-  if (
-    !path.startsWith('/') ||
-    path.startsWith('//') ||
-    path.includes('\\') ||
-    path.includes('://') ||
-    path.includes('\0')
-  ) {
-    return fallback;
-  }
-  return path;
-}
-
 export function getLoginUrl(redirectPath?: string | null): string {
-  const safe = safeRedirectPath(redirectPath, '');
-  if (safe && safe !== '/' && !isGuestOnlyPath(safe)) {
-    return `${LOGIN_PATH}?redirect=${encodeURIComponent(safe)}`;
+  if (redirectPath && redirectPath !== '/' && !isGuestOnlyPath(redirectPath)) {
+    return `${LOGIN_PATH}?redirect=${encodeURIComponent(redirectPath)}`;
   }
   return LOGIN_PATH;
 }

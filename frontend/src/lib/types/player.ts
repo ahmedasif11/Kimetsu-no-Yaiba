@@ -9,7 +9,6 @@ export interface PlayerProfile {
   rankNumeric: number;
   level: number;
   xp: number;
-  xpInLevel: number;
   xpToNextLevel: number;
   spiritEnergy: number;
   maxSpiritEnergy: number;
@@ -50,7 +49,6 @@ export const DEFAULT_PLAYER: PlayerProfile = {
   rankNumeric: 1,
   level: 1,
   xp: 0,
-  xpInLevel: 0,
   xpToNextLevel: 500,
   spiritEnergy: 100,
   maxSpiritEnergy: 100,

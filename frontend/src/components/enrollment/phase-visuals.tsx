@@ -118,6 +118,9 @@ export default function PhaseVisuals({ formData, updateForm }: any) {
               <img src={src} alt="Avatar" className="w-full h-full object-cover rounded-full" />
             </div>
           ))}
+          <div className="w-16 h-16 rounded-full border border-dashed border-white/20 flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-all">
+            <span className="material-symbols-outlined text-[20px] text-outline">upload</span>
+          </div>
         </div>
       </section>
 
@@ -144,6 +147,10 @@ export default function PhaseVisuals({ formData, updateForm }: any) {
               </div>
             </div>
           ))}
+          <div className="relative h-24 rounded border border-dashed border-white/10 flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-all">
+            <span className="material-symbols-outlined text-outline">add_photo_alternate</span>
+            <span className="font-label-sm text-[8px] uppercase mt-2 text-outline">Custom Upload</span>
+          </div>
         </div>
       </section>
     </div>

@@ -43,12 +43,11 @@ def compute_level_and_rank(current_xp: int) -> dict:
     xp_to_next   = xp_for_level(level) if level < 10 else 0
     rank_info    = SLAYER_RANKS.get(level, SLAYER_RANKS[10])
     return {
-        "level":            level,
-        "xp":               current_xp,
-        "xp_in_level":      xp_in_level,
+        "level":          level,
+        "xp":             current_xp,
         "xp_to_next_level": xp_to_next,
-        "rank":             rank_info["rank"],
-        "rank_numeric":     rank_info["rankNumeric"],
+        "rank":           rank_info["rank"],
+        "rank_numeric":   rank_info["rankNumeric"],
     }
 
 
@@ -61,18 +60,9 @@ def allowed_file(filename: str) -> bool:
 
 
 def save_upload(file, subfolder: str = "avatars") -> str:
-    """Store an upload under a random name. Returns a URL path the API can serve."""
-    import uuid
-
-    original = secure_filename(file.filename or "")
-    if "." not in original:
-        raise ValueError("File type not allowed")
-    ext = original.rsplit(".", 1)[1].lower()
-    if ext not in current_app.config["ALLOWED_EXTENSIONS"]:
-        raise ValueError("File type not allowed")
-
-    stored_name = f"{uuid.uuid4().hex}.{ext}"
-    dest_dir = os.path.join(current_app.config["UPLOAD_FOLDER"], subfolder)
+    filename   = secure_filename(file.filename)
+    dest_dir   = os.path.join(current_app.config["UPLOAD_FOLDER"], subfolder)
     os.makedirs(dest_dir, exist_ok=True)
-    file.save(os.path.join(dest_dir, stored_name))
-    return f"/api/v1/uploads/{subfolder}/{stored_name}"
+    filepath   = os.path.join(dest_dir, filename)
+    file.save(filepath)
+    return filepath

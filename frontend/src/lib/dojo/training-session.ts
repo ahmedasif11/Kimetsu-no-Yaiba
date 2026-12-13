@@ -31,8 +31,9 @@ export interface PhaseConfig {
   phaseNum: 1 | 2 | 3;
   name: string;
   label: string;
-  questionIndices: [number, number];
+  questionIndices: [number, number]; // indices into TRAINING_QUESTIONS
   xpPerCorrect: number;
+  phaseBonus: number; // awarded if both questions correct
 }
 
 export const TRAINING_PHASES: PhaseConfig[] = [
@@ -42,6 +43,7 @@ export const TRAINING_PHASES: PhaseConfig[] = [
     label: 'PHASE 1 — FOUNDATION',
     questionIndices: [0, 1],
     xpPerCorrect: 100,
+    phaseBonus: 75,
   },
   {
     phaseNum: 2,
@@ -49,6 +51,7 @@ export const TRAINING_PHASES: PhaseConfig[] = [
     label: 'PHASE 2 — REFINEMENT',
     questionIndices: [2, 3],
     xpPerCorrect: 150,
+    phaseBonus: 100,
   },
   {
     phaseNum: 3,
@@ -56,6 +59,7 @@ export const TRAINING_PHASES: PhaseConfig[] = [
     label: 'PHASE 3 — MASTERY',
     questionIndices: [4, 5],
     xpPerCorrect: 200,
+    phaseBonus: 150,
   },
 ];
 
@@ -149,15 +153,17 @@ export function getPhaseCompleteLog(
   const isPerfect = correct === QUESTIONS_PER_PHASE;
   return {
     title: isPerfect ? `${phase.name} — Perfect!` : `${phase.name} Phase Complete`,
-    meta: `${correct}/${QUESTIONS_PER_PHASE} CORRECT`,
+    meta: `${correct}/${QUESTIONS_PER_PHASE} CORRECT${isPerfect ? ' — BONUS AWARDED' : ''}`,
     xp: `+${xpEarned} XP`,
     type: isPerfect ? 'success' : 'neutral',
   };
 }
 
-/** XP recorded for a phase. The server pays xp per correct answer and no extra bonus. */
+/** Total XP for a phase given correct answers */
 export function calcPhaseXP(phase: PhaseConfig, correct: number): number {
-  return correct * phase.xpPerCorrect;
+  const base = correct * phase.xpPerCorrect;
+  const bonus = correct === QUESTIONS_PER_PHASE ? phase.phaseBonus : 0;
+  return base + bonus;
 }
 
 /** Grade label for a final session score */
