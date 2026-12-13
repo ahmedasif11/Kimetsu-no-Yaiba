@@ -51,20 +51,20 @@ export default function HeroSection() {
 
       <div className="relative z-10 space-y-6">
         <p className="font-label-sm text-label-sm text-secondary tracking-[0.4em] uppercase opacity-80">
-          ENTER THE BREATHING WORLD
+          A study dojo for breathing forms
         </p>
 
         <h1 className="font-display-xl text-display-xl leading-none text-on-surface drop-shadow-[0_0_20px_rgba(255,180,171,0.4)]">
-          BREATHE.<br />UNLEASH.<br />CONQUER.
+          LEARN THE FORM.<br />THEN PROVE IT.
         </h1>
 
         <p className="max-w-xl mx-auto font-body-md text-on-surface-variant">
-          Master the ancient styles and ascend through the ranks of the Gakusha.
-          Your destiny is forged in spirit and flame.
+          Kimetsu No Gakusha teaches Demon Slayer forms in three drills — breathing, sword, and focus —
+          then asks you to use them against a boss. Rank comes from answers the server records, not from a victory button.
         </p>
 
         <div className="pt-8 flex flex-col md:flex-row gap-4 justify-center">
-          <Link href="/auth/login">
+          <Link href="/auth/signup">
             <button
               className="shimmer-btn relative overflow-hidden font-display-xl px-12 py-4 text-xl font-black uppercase tracking-widest transition-all duration-300 hover:scale-105 active:scale-95"
               style={{
@@ -81,6 +81,12 @@ export default function HeroSection() {
             >
               ENROLL NOW
             </button>
+          </Link>
+          <Link
+            href="/auth/login"
+            className="self-center font-label-sm text-[11px] uppercase tracking-widest text-on-surface-variant hover:text-primary"
+          >
+            I already have a rank
           </Link>
 
           <button
@@ -113,10 +119,10 @@ export default function HeroSection() {
 
           <div className="text-left">
             <div className="font-label-sm text-[10px] text-on-surface-variant">
-              CURRENT SESSION
+              SEASON 1
             </div>
             <div className="font-display-xl text-lg text-primary">
-              S1: MOONLIGHT TRAINING
+              OPEN ENROLLMENT
             </div>
           </div>
         </div>

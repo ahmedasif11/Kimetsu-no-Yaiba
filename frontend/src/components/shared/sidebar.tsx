@@ -6,6 +6,7 @@ import { useAvatar } from '@/components/providers/avatar-provider';
 import SafeAvatar from '@/components/shared/safe-avatar';
 import { usePlayer } from '@/components/providers/player-provider';
 import { useSidebarState } from '@/components/providers/sidebar-state';
+import { levelProgressPercent } from '@/lib/progression';
 
 const navItems = [
   { name: 'Dashboard', icon: 'dashboard', href: '/dashboard' },
@@ -22,7 +23,7 @@ export default function Sidebar() {
   const { player } = usePlayer();
   const { isOpen, close } = useSidebarState();
 
-  const xpPct = Math.min(100, Math.round((player.xp / player.xpToNextLevel) * 100));
+  const xpPct = levelProgressPercent(player.xpInLevel, player.xpToNextLevel);
 
   return (
     <nav
@@ -80,10 +81,10 @@ export default function Sidebar() {
               </div>
               <div className="flex items-baseline gap-0.5">
                 <span className="font-headline-lg text-[13px] text-primary tabular-nums">
-                  {player.xp.toLocaleString()}
+                  {player.xpInLevel.toLocaleString()}
                 </span>
                 <span className="font-label-sm text-[8px] text-on-surface-variant/60">
-                  /{player.xpToNextLevel.toLocaleString()}
+                  /{player.xpToNextLevel > 0 ? player.xpToNextLevel.toLocaleString() : 'MAX'}
                 </span>
               </div>
             </div>

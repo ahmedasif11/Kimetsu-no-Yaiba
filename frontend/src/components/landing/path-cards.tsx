@@ -1,13 +1,14 @@
 'use client'
+import { useRouter } from 'next/navigation'
 import { useTheme } from '@/components/shared/theme-provider'
 
 export default function PathCards() {
   const { setTheme } = useTheme()
+  const router = useRouter()
 
-  const handleForgePath = (style: string) => {
-    if (style === 'flame') setTheme('flame')
-    else if (style === 'water') setTheme('water')
-    else if (style === 'mist') setTheme('sun')
+  const handleForgePath = (style: 'flame' | 'water' | 'sun') => {
+    setTheme(style)
+    router.push(`/auth/signup?style=${style}`)
   }
 
   return (
@@ -81,7 +82,7 @@ export default function PathCards() {
                   boxShadow: '0 0 20px rgba(255,84,74,0.35)',
                 }}
               >
-                FORGE PATH
+                ENROLL IN THIS STYLE
               </button>
             </div>
           </div>
@@ -142,7 +143,7 @@ export default function PathCards() {
                   boxShadow: '0 0 20px rgba(76,214,255,0.35)',
                 }}
               >
-                FORGE PATH
+                ENROLL IN THIS STYLE
               </button>
             </div>
           </div>
@@ -195,7 +196,7 @@ export default function PathCards() {
               </p>
 
               <button
-                onClick={() => handleForgePath('mist')}
+                onClick={() => handleForgePath('sun')}
                 className="w-full py-3 font-label-sm font-bold uppercase tracking-widest active:scale-95 transition-transform rounded-md"
                 style={{
                   backgroundColor: '#ffbc7c',
@@ -203,7 +204,7 @@ export default function PathCards() {
                   boxShadow: '0 0 20px rgba(255,188,124,0.35)',
                 }}
               >
-                FORGE PATH
+                ENROLL IN THIS STYLE
               </button>
             </div>
           </div>

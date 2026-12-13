@@ -3,6 +3,7 @@ from mongoengine import (
     DateTimeField, EmbeddedDocument, EmbeddedDocumentField, ListField
 )
 from datetime import datetime
+from ..utils.helpers import compute_level_and_rank
 
 
 class LegendaryFeat(EmbeddedDocument):
@@ -50,8 +51,10 @@ class User(Document):
         return super().save(*args, **kwargs)
 
     def to_profile_dict(self):
+        progress = compute_level_and_rank(self.xp or 0)
         return {
             "id":               str(self.id),
+            "email":            self.email,
             "slayerName":       self.slayer_name,
             "title":            self.title,
             "affiliation":      self.affiliation,
@@ -59,7 +62,8 @@ class User(Document):
             "rankNumeric":      self.rank_numeric,
             "level":            self.level,
             "xp":               self.xp,
-            "xpToNextLevel":    self.xp_to_next_level,
+            "xpInLevel":        progress["xp_in_level"],
+            "xpToNextLevel":    progress["xp_to_next_level"],
             "spiritEnergy":     self.spirit_energy,
             "maxSpiritEnergy":  self.max_spirit_energy,
             "breathingStyle":   self.breathing_style,

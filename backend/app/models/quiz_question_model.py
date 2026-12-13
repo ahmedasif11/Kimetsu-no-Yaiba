@@ -16,6 +16,8 @@ class QuizQuestion(Document):
 
     tier        = StringField(required=True, choices=["normal", "elite", "lower-moon", "upper-moon"])
     category    = StringField(default="battle")   # "battle" | "training"
+    module      = StringField(default="")         # breathing | sword | focus, training only
+    lesson      = StringField(default="")         # study note shown before the answer
     boss_action = StringField(required=True)
     question    = StringField(required=True)
     options     = ListField(EmbeddedDocumentField(QuizOption), required=True)
@@ -26,6 +28,8 @@ class QuizQuestion(Document):
             "id":         str(self.id),
             "tier":       self.tier,
             "category":   self.category,
+            "module":     self.module or "",
+            "lesson":     self.lesson or "",
             "bossAction": self.boss_action,
             "question":   self.question,
             "options": [
@@ -35,19 +39,25 @@ class QuizQuestion(Document):
         }
 
     def to_public_dict(self):
-        """
-        Public representation used in game API responses.
-        Includes the `correct` flag — this is intentional for a browser game:
-        the answer is inspectable from the network anyway, and it simplifies
-        client-side logic without any real security trade-off.
-        """
+        """Question as the player may see it. The answer key stays on the server."""
         return {
             "id":         str(self.id),
             "tier":       self.tier,
+            "module":     self.module or "",
+            "lesson":     self.lesson or "",
             "bossAction": self.boss_action,
             "question":   self.question,
             "options": [
-                {"id": o.id, "form": o.form, "name": o.name, "correct": o.correct}
+                {"id": o.id, "form": o.form, "name": o.name}
                 for o in self.options
             ],
+        }
+
+    def reveal(self) -> dict:
+        correct = next((o for o in self.options if o.correct), None)
+        return {
+            "correctOptionId": correct.id if correct else None,
+            "correctForm":     correct.form if correct else "",
+            "correctName":     correct.name if correct else "",
+            "lesson":          self.lesson or "",
         }

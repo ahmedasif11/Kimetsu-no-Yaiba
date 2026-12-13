@@ -3,6 +3,7 @@
 import GuestGuard from '@/components/auth/guest-guard';
 import Header from '@/components/landing/header';
 import HeroSection from '@/components/landing/hero-section';
+import HowItWorks from '@/components/landing/how-it-works';
 import PathCards from '@/components/landing/path-cards';
 import Leaderboard from '@/components/landing/leaderboard';
 import FinalCTA from '@/components/landing/final-cta';
@@ -16,6 +17,7 @@ export default function Home() {
         <main className="relative min-h-screen">
           <Header />
           <HeroSection />
+          <HowItWorks />
           <PathCards />
           <Leaderboard />
           <FinalCTA />
