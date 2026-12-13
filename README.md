@@ -59,7 +59,7 @@ The tests cover rank math, hidden answer keys, battle results (including a fight
 ## For a marker
 
 - [Architecture](docs/architecture.md) — the data, the path from enroll to the leaderboard, and where each rule is decided.
-- [Report](docs/report.md) — aims, design, the nine tests, the browser walkthrough, and the limits.
+- [Report](docs/report.md) — aims, design, the ten tests, the browser walkthrough, and the limits.
 - [Submission sheet](docs/submission.md) — versions, the commands, and a check that these notes agree.
 - [Demo script](docs/demo/script.md) — register, one drill, one battle, the board, and settings.
 
