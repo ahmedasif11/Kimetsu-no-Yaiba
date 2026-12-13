@@ -9,19 +9,28 @@ from .training_config_service import (
     get_training_phase,
     get_questions_per_phase,
 )
+from .training_locks import module_lock_error
 
 log = logging.getLogger(__name__)
 
 
-def create_training_session(user: User) -> dict:
+def create_training_session(user: User, module: str) -> tuple[dict | None, list[str]]:
+    name = (module or "").strip().lower()
+    if not name:
+        return None, ["Training module is required."]
+    refusal = module_lock_error(user.level, name)
+    if refusal:
+        return None, [refusal]
+
     phases = get_training_phases()
-    session = TrainingSession(user=user, outcome="in_progress")
+    session = TrainingSession(user=user, module=name, outcome="in_progress")
     session.save()
     return {
         "sessionId":         str(session.id),
+        "module":            name,
         "phases":            [p.to_api_dict() for p in phases],
         "questionsPerPhase": get_questions_per_phase(),
-    }
+    }, []
 
 
 def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dict | None, list[str]]:
@@ -39,6 +48,10 @@ def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dic
     question = QuizQuestion.objects(id=question_id).first() if question_id else None
     if not question:
         return None, ["Question not found."]
+
+    refusal = _answer_module_error(user, session, question)
+    if refusal:
+        return None, [refusal]
 
     if data.get("skipped"):
         session.answers.append(TrainingAnswer(
@@ -135,6 +148,19 @@ def complete_training_session(user: User, session_id: str, data: dict) -> tuple[
         "totalXpEarned": session.total_xp_earned,
         "updatedPlayer": user.to_profile_dict(),
     }, []
+
+
+def _answer_module_error(user: User, session: TrainingSession, question: QuizQuestion) -> str | None:
+    """Refuse an answer that belongs to a different drill, or to one still locked."""
+    question_module = (question.module or "").strip().lower()
+    session_module = (session.module or "").strip().lower()
+    if session_module:
+        if question_module != session_module:
+            return "That question is not part of this drill."
+        return module_lock_error(user.level, session_module)
+    if question_module:
+        return module_lock_error(user.level, question_module)
+    return None
 
 
 def get_training_history(user: User, page: int = 1, per_page: int = 10) -> tuple[list, int]:

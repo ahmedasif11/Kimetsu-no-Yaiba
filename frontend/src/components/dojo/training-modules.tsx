@@ -13,9 +13,9 @@ const DRILL_XP = TRAINING_PHASES.reduce(
 );
 
 /**
- * Minimum player level to access each module.
- * Breathing unlocks first (level 1), then Sword (level 2), then Focus (level 3).
- * API integration: // const { data: moduleLocks } = useGetModuleLockRequirements();
+ * Minimum player level to open each module.
+ * Breathing at 1, sword at 2, focus at 3.
+ * The server uses the same numbers in TRAINING_MODULE_MIN_LEVEL.
  */
 const MODULE_MIN_LEVEL: Record<string, number> = {
   breathing: 1,

@@ -103,17 +103,17 @@ export default function TrainingArena() {
   // ── Create backend session on mount ───────────────────────────
   useEffect(() => {
     let cancelled = false;
-    trainingApi.createSession()
+    trainingApi.createSession(moduleId)
       .then((res) => {
         if (!cancelled) {
           sessionIdRef.current = res.data.data.sessionId;
         }
       })
       .catch(() => {
-        // Non-fatal — training continues locally
+        if (!cancelled) sessionIdRef.current = null;
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [moduleId]);
 
   // ── Helpers ────────────────────────────────────────────────────
   const addLog = useCallback(
@@ -276,7 +276,7 @@ export default function TrainingArena() {
   };
 
   const handleReset = () => {
-    trainingApi.createSession()
+    trainingApi.createSession(moduleId)
       .then((res) => { sessionIdRef.current = res.data.data.sessionId; })
       .catch(() => { sessionIdRef.current = null; });
 

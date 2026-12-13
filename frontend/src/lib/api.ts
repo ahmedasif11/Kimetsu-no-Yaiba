@@ -250,8 +250,11 @@ export const battleApi = {
 };
 
 export const trainingApi = {
-  createSession: () =>
-    api.post<ApiSuccessResponse<{ sessionId: string; phases: unknown[]; questionsPerPhase: number }>>('/training/sessions'),
+  createSession: (module: string) =>
+    api.post<ApiSuccessResponse<{ sessionId: string; module: string; phases: unknown[]; questionsPerPhase: number }>>(
+      '/training/sessions',
+      { module },
+    ),
   submitAnswer: (sessionId: string, data: {
     phaseNum: number;
     questionId: string;

@@ -3,6 +3,7 @@ from ...services.quiz_service import (
     get_questions_for_tier, get_training_questions,
     get_question_by_id, verify_answer
 )
+from ...services.training_locks import module_lock_error
 from ...middlewares.auth_middleware import jwt_required_user
 from ...utils.response import success_response, error_response
 
@@ -20,8 +21,18 @@ def battle_questions(current_user):
 @quiz_bp.get("/training")
 @jwt_required_user
 def training_questions(current_user):
-    module = request.args.get("module") or None
-    questions = get_training_questions(module=module)
+    module = (request.args.get("module") or "").strip().lower()
+    if module:
+        refusal = module_lock_error(current_user.level, module)
+        if refusal:
+            return error_response(refusal, [refusal], 400)
+        questions = get_training_questions(module=module)
+    else:
+        questions = [
+            question for question in get_training_questions()
+            if not question.get("module")
+            or module_lock_error(current_user.level, question["module"]) is None
+        ]
     return success_response(questions, "Training questions retrieved")
 
 

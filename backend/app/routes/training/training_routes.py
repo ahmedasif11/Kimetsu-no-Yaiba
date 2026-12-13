@@ -13,7 +13,10 @@ training_bp = Blueprint("training", __name__)
 @training_bp.post("/sessions")
 @jwt_required_user
 def start_session(current_user):
-    result = create_training_session(current_user)
+    data = request.get_json(silent=True) or {}
+    result, errors = create_training_session(current_user, data.get("module") or "")
+    if errors:
+        return error_response(errors[0], errors, 400)
     return success_response(result, "Training session started", 201)
 
 
