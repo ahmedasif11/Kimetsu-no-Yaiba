@@ -108,8 +108,9 @@ coverage.xml
 # Static generated files (optional)
 staticfiles/
 
-# Uploaded files (optional)
-uploads/
+# User uploads created at runtime (UPLOAD_FOLDER). The slash anchors this
+# to backend/uploads so app/routes/uploads stays tracked.
+/uploads/
 
 # Alembic migrations cache
 migrations/__pycache__/
