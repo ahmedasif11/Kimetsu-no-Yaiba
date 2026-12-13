@@ -68,6 +68,11 @@ export default function TrainingQuiz({
             <p className="text-on-surface-variant leading-relaxed max-w-2xl text-sm md:text-base">
               {question.text}
             </p>
+            {question.lesson ? (
+              <p className="mt-3 text-secondary/90 text-sm leading-relaxed max-w-2xl">
+                Study note — {question.lesson}
+              </p>
+            ) : null}
           </div>
 
           {/* Options */}

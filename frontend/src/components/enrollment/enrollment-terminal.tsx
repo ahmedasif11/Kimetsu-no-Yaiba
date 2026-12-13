@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTheme } from '@/components/shared/theme-provider';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -125,6 +125,7 @@ const THEME_BG: Record<string, { overlay: string; particle: string }> = {
 export default function EnrollmentTerminal() {
   const { setTheme, theme } = useTheme();
   const router = useRouter();
+  const presetStyle = useSearchParams().get('style');
   const { signup } = useAuth();
 
   const [phase, setPhase] = useState(1);
@@ -172,6 +173,14 @@ export default function EnrollmentTerminal() {
     else if (style === 'water') setTheme('water');
     else if (style === 'sun') setTheme('sun');
   };
+
+  useEffect(() => {
+    if (presetStyle === 'flame' || presetStyle === 'water' || presetStyle === 'sun') {
+      handleStyleChange(presetStyle);
+    }
+    // Apply the style chosen on the landing path cards once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetStyle]);
 
   const handleNext = () => {
     if (phase === 1) {

@@ -10,7 +10,9 @@ export default function SoulSync() {
 
   // API integration: player.xp and player.xpToNextLevel come from PlayerProvider
   // which is backed by localStorage now and an API call later.
-  const progress = Math.min(100, Math.round((player.xp / player.xpToNextLevel) * 100));
+  const intoLevel = player.xpInLevel ?? 0;
+  const needed = player.xpToNextLevel || 1;
+  const progress = player.level >= 10 ? 100 : Math.min(100, Math.round((intoLevel / needed) * 100));
 
   const handleViewSkillTree = () => {
     if (pathname === '/dojo') {
@@ -43,7 +45,7 @@ export default function SoulSync() {
         </div>
         <div className="flex justify-between mt-3">
           <span className="font-label-sm text-[10px] text-on-surface-variant uppercase">
-            XP: {player.xp.toLocaleString()}
+            This rank: {intoLevel.toLocaleString()} XP
           </span>
           <span className="font-label-sm text-[10px] text-on-surface-variant uppercase">
             Next: {player.xpToNextLevel.toLocaleString()}

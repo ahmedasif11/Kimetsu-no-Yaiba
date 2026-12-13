@@ -43,11 +43,12 @@ def compute_level_and_rank(current_xp: int) -> dict:
     xp_to_next   = xp_for_level(level) if level < 10 else 0
     rank_info    = SLAYER_RANKS.get(level, SLAYER_RANKS[10])
     return {
-        "level":          level,
-        "xp":             current_xp,
+        "level":            level,
+        "xp":               current_xp,
+        "xp_in_level":      xp_in_level,
         "xp_to_next_level": xp_to_next,
-        "rank":           rank_info["rank"],
-        "rank_numeric":   rank_info["rankNumeric"],
+        "rank":             rank_info["rank"],
+        "rank_numeric":     rank_info["rankNumeric"],
     }
 
 

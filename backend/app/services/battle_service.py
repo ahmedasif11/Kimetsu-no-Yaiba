@@ -1,9 +1,14 @@
+import logging
 from datetime import datetime
 from ..models.battle_session_model import BattleSession, BattleAction
 from ..models.user_model import User
 from ..models.quiz_question_model import QuizQuestion
 from ..utils.helpers import get_player_max_hp, compute_level_and_rank
 from .battle_config_service import get_battle_tier, get_all_battle_tiers
+from .battle_resolution import resolve_battle
+
+log = logging.getLogger(__name__)
+ABILITIES = {"volt_dash", "sun_burst"}
 
 
 def get_all_battles(user: User) -> list[dict]:
@@ -46,31 +51,46 @@ def submit_battle_action(user: User, session_id: str, data: dict) -> tuple[dict 
     player_hp    = int(data.get("playerHp", get_player_max_hp(user.level)))
     phase_num    = int(data.get("phaseNum", 1))
 
-    question = QuizQuestion.objects(id=question_id).first() if question_id else None
+    question = None
     is_correct = False
-    if question:
+    reveal = None
+    if ability_used in ABILITIES:
+        question_id = question_id or "ability"
+    else:
+        if not question_id:
+            return None, ["questionId is required."]
+        question = QuizQuestion.objects(id=question_id).first()
+        if not question:
+            return None, ["Question not found."]
         is_correct = any(o.id == selected_id and o.correct for o in question.options)
+        reveal = question.reveal()
 
     action = BattleAction(
         round           = session.total_rounds + 1,
         question_id     = question_id or "",
         selected_id     = selected_id,
         is_correct      = is_correct,
-        ability_used    = ability_used,
+        ability_used    = ability_used if ability_used in ABILITIES else None,
         boss_hp_after   = boss_hp,
         player_hp_after = player_hp,
     )
     session.actions.append(action)
     session.total_rounds += 1
-    if is_correct:
-        session.correct_answers += 1
-    else:
-        session.wrong_answers += 1
+    if ability_used not in ABILITIES:
+        if is_correct:
+            session.correct_answers += 1
+        else:
+            session.wrong_answers += 1
     if phase_num > session.phases_reached:
         session.phases_reached = phase_num
     session.save()
 
-    return {"isCorrect": is_correct, "round": session.total_rounds}, []
+    return {
+        "isCorrect": is_correct,
+        "round": session.total_rounds,
+        "reveal": reveal,
+        "ability": ability_used if ability_used in ABILITIES else None,
+    }, []
 
 
 def complete_battle(user: User, session_id: str, data: dict) -> tuple[dict | None, list[str]]:
@@ -78,16 +98,25 @@ def complete_battle(user: User, session_id: str, data: dict) -> tuple[dict | Non
     if not session:
         return None, ["Battle session not found or already ended."]
 
-    outcome         = data.get("outcome", "defeated")
-    boss_hp_final   = float(data.get("bossHpFinal", 0))
-    player_hp_final = int(data.get("playerHpFinal", 0))
-    combo_peak      = int(data.get("comboPeak", 0))
-
     battle_tier = get_battle_tier(session.battle_tier)
     if not battle_tier:
         return None, [f"Battle tier '{session.battle_tier}' is no longer available."]
 
-    xp_earned = battle_tier.victory_xp if outcome == "victory" else 0
+    tier = battle_tier.legacy_dict()
+    resolved = resolve_battle(
+        [
+            {"is_correct": action.is_correct, "ability": action.ability_used}
+            for action in session.actions
+        ],
+        tier["phases"],
+        get_player_max_hp(user.level),
+        battle_tier.victory_xp,
+    )
+    outcome = resolved["outcome"]
+    boss_hp_final = resolved["boss_hp"]
+    player_hp_final = resolved["player_hp"]
+    combo_peak = resolved["combo_peak"]
+    xp_earned = resolved["xp"]
 
     session.outcome         = outcome
     session.boss_hp_final   = boss_hp_final
@@ -116,7 +145,7 @@ def complete_battle(user: User, session_id: str, data: dict) -> tuple[dict | Non
         from ..services.leaderboard_service import upsert_player_entry
         upsert_player_entry(user)
     except Exception:
-        pass
+        log.exception("leaderboard update failed after battle")
 
     return {
         "sessionId":     str(session.id),

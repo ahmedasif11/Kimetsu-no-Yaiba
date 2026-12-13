@@ -18,6 +18,7 @@
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import TrainingQuiz from './training-quiz';
 import TrainingMetricsPanel from './training-metrics';
 import TrainingLog from './training-log';
@@ -32,7 +33,6 @@ import {
   QUESTIONS_PER_PHASE,
   createInitialSession,
   createLogEntry,
-  evaluateAnswer,
   getCorrectAnswerFeedback,
   getIncorrectAnswerFeedback,
   getSkipFeedback,
@@ -55,13 +55,15 @@ const THEME_TITLES = {
 
 export default function TrainingArena() {
   const { theme } = useTheme();
-  const { addXP, updatePlayer, syncFromServer } = usePlayer();
+  const { updatePlayer, syncFromServer } = usePlayer();
+  const searchParams = useSearchParams();
+  const moduleId = searchParams.get('module') || 'breathing';
   const {
     questions: trainingQuestions,
     phases: trainingPhases,
     loading: questionsLoading,
     error: questionsError,
-  } = useTrainingQuestions();
+  } = useTrainingQuestions(moduleId);
 
   const totalPhases = trainingPhases.length;
   const totalQuestions = trainingQuestions.length || totalPhases * QUESTIONS_PER_PHASE;
@@ -130,19 +132,27 @@ export default function TrainingArena() {
   }, []);
 
   // ── Submit answer ──────────────────────────────────────────────
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
+    if (!sessionIdRef.current) {
+      toast.error('The dojo session is not ready. Is the API running?');
+      return;
+    }
 
-    const isCorrect = evaluateAnswer(currentQuestion, selectedId);
     const phase = currentPhase;
-
-    // Fire-and-forget: record answer in backend
-    if (sessionIdRef.current) {
-      trainingApi.submitAnswer(sessionIdRef.current, {
-        phaseNum:   phase.phaseNum,
+    let isCorrect = false;
+    let revealName = '';
+    try {
+      const res = await trainingApi.submitAnswer(sessionIdRef.current, {
+        phaseNum: phase.phaseNum,
         questionId: String(currentQuestion.id),
         selectedId,
-      }).catch(() => {/* non-fatal */});
+      });
+      isCorrect = Boolean(res.data?.data?.isCorrect);
+      revealName = res.data?.data?.reveal?.correctName ?? '';
+    } catch {
+      toast.error('That answer was not recorded.');
+      return;
     }
 
     if (isCorrect) {
@@ -159,18 +169,22 @@ export default function TrainingArena() {
       const { metrics: delta, log } = getIncorrectAnswerFeedback(currentQuestion, phase);
       setMetrics((prev) => updateMetrics(prev, delta));
       addLog(log);
+      if (revealName) {
+        addLog({
+          title: 'Form revealed',
+          meta: revealName,
+          xp: '0 XP',
+          type: 'neutral',
+        });
+      }
       triggerFeedback('error');
     }
 
     setSelectedId(null);
 
-    // ── LAST QUESTION LOGIC ──
     if (qIdxInPhase === QUESTIONS_PER_PHASE - 1) {
       const newCorrectCount = phaseCorrects[phaseIdx] + (isCorrect ? 1 : 0);
       const xpEarned = calcPhaseXP(phase, newCorrectCount);
-
-      setTimeout(() => { addXP(xpEarned); }, 0);
-
       const log = getPhaseCompleteLog(phase, newCorrectCount, xpEarned);
       addLog(log);
 
@@ -198,7 +212,6 @@ export default function TrainingArena() {
       const xpEarned = calcPhaseXP(currentPhase, phaseCorrects[phaseIdx]);
       addLog(getPhaseCompleteLog(currentPhase, phaseCorrects[phaseIdx], xpEarned));
       setPhaseXP((px) => { const n = [...px]; n[phaseIdx] = xpEarned; return n; });
-      if (xpEarned > 0) addXP(xpEarned);
       window.setTimeout(() => setStage('phase-complete'), 200);
     }
   };
@@ -225,6 +238,7 @@ export default function TrainingArena() {
               updatePlayer({
                 level:            updated.level,
                 xp:               updated.xp,
+                xpInLevel:        updated.xpInLevel ?? 0,
                 xpToNextLevel:    updated.xpToNextLevel,
                 rank:             updated.rank,
                 rankNumeric:      updated.rankNumeric,
@@ -245,12 +259,11 @@ export default function TrainingArena() {
   const handleUnleash = () => {
     if (sessionPassed) {
       addLog({
-        title: 'Ninth Form Manifested',
-        meta: 'MASTERY ACHIEVED — SPIRIT SURGE',
-        xp: '+500 XP BONUS',
+        title: 'Form remembered',
+        meta: 'THE DRILL IS COMPLETE — XP WAS SAVED AS YOU ANSWERED',
+        xp: 'RECORDED',
         type: 'success',
       });
-      addXP(500);
       setMetrics({ precision: 100, hr: 100, spirit: 100 });
       setAwakeningActive(true);
       window.setTimeout(() => {
@@ -372,7 +385,7 @@ export default function TrainingArena() {
               </div>
             </div>
             <h1 className="font-display-xl text-2xl md:text-3xl text-white uppercase tracking-widest">
-              {titles.form}
+              {moduleId === 'breathing' ? 'Breathing drill' : moduleId === 'sword' ? 'Sword drill' : moduleId === 'focus' ? 'Focus drill' : titles.form}
             </h1>
             <p className="font-label-sm text-[11px] text-primary/70 uppercase tracking-[0.3em]">
               {titles.master}

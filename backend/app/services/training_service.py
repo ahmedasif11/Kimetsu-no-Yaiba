@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from ..models.training_session_model import TrainingSession, TrainingAnswer
 from ..models.quiz_question_model import QuizQuestion
@@ -8,6 +9,8 @@ from .training_config_service import (
     get_training_phase,
     get_questions_per_phase,
 )
+
+log = logging.getLogger(__name__)
 
 
 def create_training_session(user: User) -> dict:
@@ -34,8 +37,10 @@ def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dic
     xp_per_correct = phase_cfg.xp_per_correct if phase_cfg else 100
 
     question = QuizQuestion.objects(id=question_id).first() if question_id else None
+    if not question:
+        return None, ["Question not found."]
     is_correct = False
-    if question and selected_id:
+    if selected_id is not None:
         is_correct = any(str(o.id) == str(selected_id) and o.correct for o in question.options)
 
     xp_earned = xp_per_correct if is_correct else 0
@@ -55,7 +60,11 @@ def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dic
         session.incorrect_count += 1
     session.save()
 
-    return {"isCorrect": is_correct, "xpEarned": xp_earned}, []
+    return {
+        "isCorrect": is_correct,
+        "xpEarned": xp_earned,
+        "reveal": question.reveal(),
+    }, []
 
 
 def complete_training_session(user: User, session_id: str, data: dict) -> tuple[dict | None, list[str]]:
@@ -76,11 +85,12 @@ def complete_training_session(user: User, session_id: str, data: dict) -> tuple[
     else:
         grade = "D"
 
+    answered = max(total_q, 1)
     session.outcome      = "complete"
     session.grade        = grade
-    session.precision    = float(data.get("precision", 0))
-    session.hr           = float(data.get("hr", 0))
-    session.spirit       = float(data.get("spirit", 0))
+    session.precision    = round(session.correct_count / answered * 100, 1)
+    session.hr           = min(100, 60 + session.correct_count * 4)
+    session.spirit       = min(100, 20 + session.correct_count * 8)
     session.completed_at = datetime.utcnow()
     session.save()
 
@@ -99,7 +109,7 @@ def complete_training_session(user: User, session_id: str, data: dict) -> tuple[
         from ..services.leaderboard_service import upsert_player_entry
         upsert_player_entry(user)
     except Exception:
-        pass
+        log.exception("leaderboard update failed after training")
 
     return {
         "sessionId":     str(session.id),

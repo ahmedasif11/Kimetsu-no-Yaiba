@@ -63,6 +63,7 @@ def get_stats_summary(user: User) -> dict:
         "vitalityLevel":    user.vitality_level,
         "level":            user.level,
         "xp":               user.xp,
+        "xpInLevel":        compute_level_and_rank(user.xp or 0)["xp_in_level"],
         "xpToNextLevel":    user.xp_to_next_level,
         "rank":             user.rank,
     }

@@ -11,14 +11,11 @@ export default function Footer() {
         >
           KIMETSU NO GAKUSHA
         </Link>
-        <div className="flex gap-8 text-label-sm font-label-sm">
-          <a href="#" className="transition-colors" style={{ color: 'var(--primary-color)' }}>TWITTER</a>
-          <a href="#" className="transition-colors" style={{ color: 'var(--primary-color)' }}>DISCORD</a>
-          <a href="#" className="transition-colors" style={{ color: 'var(--primary-color)' }}>PRIVACY</a>
-          <a href="#" className="transition-colors" style={{ color: 'var(--primary-color)' }}>TERMS</a>
-        </div>
+        <p className="font-label-sm text-[10px] max-w-sm text-center uppercase tracking-widest" style={{ color: 'var(--primary-color)', opacity: 0.7 }}>
+          A fan-made study project. Not affiliated with the Demon Slayer rights holders.
+        </p>
         <div className="font-label-sm text-[10px]" style={{ color: 'var(--primary-color)', opacity: 0.4 }}>
-          © 2024 KIMETSU ACADEMY. ALL RIGHTS RESERVED.
+          KIMETSU NO GAKUSHA
         </div>
       </div>
     </footer>

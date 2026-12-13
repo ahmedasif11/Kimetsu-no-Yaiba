@@ -20,7 +20,8 @@ def battle_questions(current_user):
 @quiz_bp.get("/training")
 @jwt_required_user
 def training_questions(current_user):
-    questions = get_training_questions()
+    module = request.args.get("module") or None
+    questions = get_training_questions(module=module)
     return success_response(questions, "Training questions retrieved")
 
 
@@ -40,7 +41,7 @@ def verify(current_user, question_id):
     selected = data.get("selectedOptionId")
     if selected is None:
         return error_response("selectedOptionId is required", ["MISSING_FIELD"], 400)
-    is_correct, err = verify_answer(question_id, int(selected))
+    is_correct, err, reveal = verify_answer(question_id, int(selected))
     if err:
         return error_response(err, ["NOT_FOUND"], 404)
-    return success_response({"isCorrect": is_correct}, "Answer verified")
+    return success_response({"isCorrect": is_correct, "reveal": reveal}, "Answer verified")

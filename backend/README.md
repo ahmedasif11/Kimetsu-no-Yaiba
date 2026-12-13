@@ -6,10 +6,10 @@ Production-ready REST API built with Flask, MongoDB, and JWT auth.
 
 ```bash
 # 1. Make sure MongoDB is running (local or Atlas)
-# 2. Copy .env and fill in your values
-cp .env .env.local
+# 2. Copy the example env and fill in your values
+cp .env.example .env
 
-# 3. Run the server (port 8000 by default)
+# 3. Run the server (port 5000, which the Next.js app proxies to)
 cd backend
 python run.py
 
@@ -30,9 +30,10 @@ Routes → Services → Models
 | **Routes**   | HTTP request/response only — no logic       |
 | **Services** | All business logic and DB orchestration     |
 | **Models**   | MongoEngine documents — schema + serialise  |
-| **Utils**    | Pure helpers: response, validators, paging  |
-| **Schemas**  | Marshmallow input validation                |
+| **Utils**    | Pure helpers: response, validators, paging, rank math |
 | **Middlewares** | JWT auth guard, global error handlers    |
+
+Quiz responses omit the answer key. `POST /battles/sessions/:id/complete` ignores a client-supplied outcome and replays stored answers. Training grades use those recorded answers too. After pulling this version, re-seed with `python seed.py --force`.
 
 ## API Reference  `BASE: /api/v1`
 
@@ -176,7 +177,7 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 | `SECRET_KEY`              | `change-me-in-production`                       | **Yes**  |
 | `JWT_SECRET_KEY`          | `jwt-secret-change-me`                          | **Yes**  |
 | `MONGODB_URI`             | `mongodb://localhost:27017/kimetsu_no_gakusha`  | **Yes**  |
-| `PORT`                    | `8000`                                          | No       |
+| `PORT`                    | `5000`                                          | No       |
 | `FLASK_ENV`               | `development`                                   | No       |
 | `CORS_ORIGINS`            | `*`                                             | No       |
 | `JWT_ACCESS_EXPIRES_HOURS`| `24`                                            | No       |
