@@ -9,7 +9,7 @@ The repository declares ranges. It does not pin every install to one number.
 | Piece | What the repo says | What was used to re-run the tests |
 | --- | --- | --- |
 | Python | 3.11 or newer. GitHub Actions uses 3.12 | 3.12.3 |
-| pytest | `pytest>=8.0.0` | 9.2.0. **8 passed** |
+| pytest | `pytest>=8.0.0` | 9.2.0. **9 passed** |
 | Flask | `flask>=3.0.0` | 3.1.3 |
 | Flask-CORS | `flask-cors>=4.0.0` | 6.0.5 |
 | Flask-JWT-Extended | `flask-jwt-extended>=4.6.0` | 4.7.4 |
@@ -18,10 +18,10 @@ The repository declares ranges. It does not pin every install to one number.
 | PyMongo | `pymongo>=4.6.0` | 4.20.3 |
 | python-dotenv | `python-dotenv>=1.0.0` | 1.2.4 |
 | Gunicorn | `gunicorn>=21.2.0` | 27.0.1 (not used to run the app here) |
-| Node.js | 20 or newer | 22.24.0 is installed on the machine that wrote these notes. The typecheck was not re-run for this document pass |
+| Node.js | 20 or newer | 22.24.0. `npm run typecheck` passed |
 | Next.js | `^15.5.18` in `frontend/package.json`. The lockfile resolves 15.5.18 | not started here |
 | React | `^19.0.0`. The lockfile resolves 19.2.4 | not started here |
-| TypeScript | `^5.8.2`. The lockfile resolves 5.9.3 | not started here |
+| TypeScript | `^5.8.2`. The lockfile resolves 5.9.3 | `npm run typecheck` passed (`tsc --noEmit`) |
 | MongoDB | The run instructions start the `mongo:7` image | not installed here. The earlier browser walkthrough used MongoDB 8 on localhost |
 
 `backend/requirements.txt` uses `>=` lower bounds. A later install can pick newer releases than the column on the right.
@@ -60,7 +60,7 @@ Tests, from `backend/`, with the virtualenv active:
 python -m pytest
 ```
 
-The eight tests do not need MongoDB. Frontend typecheck, from `frontend/`:
+The nine tests do not need MongoDB. Frontend typecheck, from `frontend/`:
 
 ```bash
 npm run typecheck
@@ -73,8 +73,7 @@ GitHub Actions runs `python -m pytest` on Python 3.12. It does not run `npm run 
 - During a fight the health bars move in the browser. The result page, the XP, and the win follow the server replay of stored hits.
 - A drill session returns `phaseBonus` (75, 100, 150). That bonus is never added. A perfect drill is 900 XP.
 - Portraits, banners, and the card art are remote `lh3.googleusercontent.com` addresses. They are not in the repository, and no creator or licence is recorded here. If the addresses fail, the art disappears. Play does not depend on the files being local.
-- Sword until level 2 and focus until level 3 are locks on the dojo cards. The training API does not refuse those modules.
-- The eight tests cover rank math, hidden answer keys, and the battle replay. They do not grade a drill, and they do not open a browser. The drill grade and the screens were checked in the browser walkthrough cited in the report.
+- The nine tests cover rank math, hidden answer keys, the battle replay, and the drill level locks. They do not grade a drill, and they do not open a browser. The drill grade and the screens were checked in the browser walkthrough cited in the report.
 - This copy of the demo has no screenshots. MongoDB was not available when the notes were written, so the app was not started again for pictures.
 - `backend/requirements.txt` is minimum versions, not a lock. The production note in `backend/README.md` runs Gunicorn on port 5000, the same port as `python run.py`.
 
@@ -86,7 +85,7 @@ Checked against the code on this branch. Where a note and a test talk about the 
 | --- | --- | --- | --- | --- |
 | Landing card carries flame, water, or sun into signup | Yes | Yes | Yes | Browser walkthrough |
 | Three drills, own questions, study note first, form named after commit | Yes | Yes | Yes | Browser walkthrough |
-| Sword card locked until level 2, focus until level 3 | Yes | Yes, and it says the API does not enforce it | Yes | Browser walkthrough. The API gap is in the architecture note and the report |
+| Sword locked until level 2, focus until level 3 | Yes | Yes. The server refuses the module | Yes | `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted`. The cards were checked in the earlier browser walkthrough |
 | Perfect drill is grade S and 900 XP. `phaseBonus` is returned and not added | Yes | Yes | Yes | Browser walkthrough. The 900 is also the seeded rates (2×100 + 2×150 + 2×200). No pytest covers the drill grade |
 | Five correct hits beat Hand Demon and pay 300 XP | Yes | Yes | Yes | `test_five_correct_answers_defeat_the_hand_demon` |
 | No stored hits: defeat, 0 XP, victory page does not announce a win | Yes | Yes | Yes | `test_no_actions_is_a_defeat_with_no_xp` for the XP and the defeat. The page is the browser walkthrough |

@@ -67,7 +67,7 @@ Portraits and banners are image URLs stored on the profile. The API does not acc
 ### Training
 | Method | Path                                      | Auth | Description               |
 |--------|-------------------------------------------|------|---------------------------|
-| POST   | `/training/sessions`                      | JWT  | Start training session    |
+| POST   | `/training/sessions`                      | JWT  | Start a drill. Body `module` is `breathing`, `sword`, or `focus`. Sword needs level 2. Focus needs level 3 |
 | POST   | `/training/sessions/:id/answers`          | JWT  | Submit answer             |
 | POST   | `/training/sessions/:id/complete`         | JWT  | Finish session + award XP |
 | GET    | `/training/history`                       | JWT  | Paginated training history|
@@ -83,7 +83,7 @@ Portraits and banners are image URLs stored on the profile. The API does not acc
 | Method | Path                        | Auth | Description                     |
 |--------|-----------------------------|------|---------------------------------|
 | GET    | `/quiz/battle?tier=normal`  | JWT  | Questions for a battle tier     |
-| GET    | `/quiz/training`            | JWT  | Training questions              |
+| GET    | `/quiz/training?module=`    | JWT  | Questions for one drill. A locked module is refused |
 | GET    | `/quiz/:id`                 | JWT  | Single question (no answer)     |
 | POST   | `/quiz/:id/verify`          | JWT  | Verify selected answer          |
 

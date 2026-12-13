@@ -7,7 +7,7 @@ This is an unofficial student project. It is not affiliated with the Demon Slaye
 ## What you can do
 
 1. **Enroll** at `/auth/signup`. Flame, water, and sun are the three styles. Choosing one on the landing page carries that style into enrollment.
-2. **Drill** in the dojo. Breathing, sword, and focus each open their own questions. On the dojo cards, sword stays locked until level 2 and focus until level 3. A study note appears before you answer. The server says whether you were right, and names the form only after you commit. Six correct answers are grade S and 900 XP. Each phase also has a bonus figure in the session response; that bonus is not added to the XP.
+2. **Drill** in the dojo. Breathing, sword, and focus each open their own questions. Sword stays locked until level 2 and focus until level 3. The dojo cards show that, and the training API refuses a locked drill. A study note appears before you answer. The server says whether you were right, and names the form only after you commit. Six correct answers are grade S and 900 XP. Each phase also has a bonus figure in the session response; that bonus is not added to the XP.
 3. **Fight** a boss. The health bars move on screen while you answer. The result follows the hits the server stored. Five correct hits beat the Hand Demon and pay 300 XP. A finish with no stored hits pays 0 XP and is not shown as a win.
 4. **Rank** on the season leaderboard, including the hall on the landing page once someone has earned experience. Settings save the name, title, affiliation, breathing style, portrait address, and banner address.
 
@@ -45,7 +45,7 @@ cd backend
 python -m pytest
 ```
 
-The tests cover rank math, hidden answer keys, and battle results (including a fight with no recorded hits, which awards no experience).
+The tests cover rank math, hidden answer keys, battle results (including a fight with no recorded hits, which awards no experience), and the drill level locks. A perfect drill is still 900 XP. Hand Demon still pays 300 XP.
 
 ## Layout
 
@@ -58,8 +58,8 @@ The tests cover rank math, hidden answer keys, and battle results (including a f
 
 ## For a marker
 
-- [Architecture](docs/architecture.md) — the data, the path from enroll to the leaderboard, and which rules live in the browser.
-- [Report](docs/report.md) — aims, design, the eight tests, the browser walkthrough, and the limits.
+- [Architecture](docs/architecture.md) — the data, the path from enroll to the leaderboard, and where each rule is decided.
+- [Report](docs/report.md) — aims, design, the nine tests, the browser walkthrough, and the limits.
 - [Submission sheet](docs/submission.md) — versions, the commands, and a check that these notes agree.
 - [Demo script](docs/demo/script.md) — register, one drill, one battle, the board, and settings.
 

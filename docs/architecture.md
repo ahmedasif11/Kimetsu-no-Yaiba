@@ -16,6 +16,7 @@ backend/
   tests/
     test_battle_resolution.py    replay of a fight
     test_questions_and_rank.py   hidden answers and rank math
+    test_training_locks.py       sword and focus level gates
   app/
     __init__.py                  application factory and blueprints
     config/                      environment
@@ -70,14 +71,16 @@ A new slayer is level 1, rank Mizunoto, with 0 XP.
 
 ### Drill
 
-The dojo has three cards. Breathing is open at level 1. The sword card stays locked until level 2. The focus card stays locked until level 3. That lock is in the browser, on the cards (`MODULE_MIN_LEVEL` in `frontend/src/components/dojo/training-modules.tsx`). The training API does not check the level. Opening `/dojo/training?module=sword` directly still loads the sword questions.
+The dojo has three cards. Breathing is open at level 1. Sword stays locked until level 2. Focus stays locked until level 3. The cards use `MODULE_MIN_LEVEL` in `frontend/src/components/dojo/training-modules.tsx`. The server uses the same thresholds in `backend/app/services/training_locks.py`.
 
-Each card opens `/dojo/training?module=breathing`, `sword`, or `focus`. The page asks `GET /api/v1/quiz/training?module=...` and shows that module's six questions: two Foundation, two Refinement, two Mastery. A study note is on the question before the player answers.
+`GET /api/v1/quiz/training?module=sword` returns an error while the slayer is below level 2, so the sword questions are not sent. `POST /api/v1/training/sessions` with `{ "module": "sword" }` returns the same kind of error, and no session is created. Focus is refused until level 3. Breathing is accepted from level 1. A request that names no module returns only questions from drills this level can start. Opening `/dojo/training?module=sword` directly does not load the sword questions until level 2.
+
+Each card opens `/dojo/training?module=breathing`, `sword`, or `focus`. The page asks `GET /api/v1/quiz/training?module=...` and, when the module is open, shows that module's six questions: two Foundation, two Refinement, two Mastery. A study note is on the question before the player answers.
 
 The screen posts every answer, including a skip:
 
-1. `POST /api/v1/training/sessions` starts a session. The response includes each phase, with `xpPerCorrect` and `phaseBonus`.
-2. `POST /api/v1/training/sessions/:id/answers` sends the phase number, the question id, and the chosen option. The server compares the option with the stored key. A correct answer adds that phase's per-answer XP. A skip adds 0.
+1. `POST /api/v1/training/sessions` starts a session for the `module` in the body. A locked module is refused. The response includes each phase, with `xpPerCorrect` and `phaseBonus`.
+2. `POST /api/v1/training/sessions/:id/answers` sends the phase number, the question id, and the chosen option. The server compares the option with the stored key. A correct answer adds that phase's per-answer XP. A skip adds 0. A question from another module is refused, so a breathing session cannot record a sword answer.
 3. `POST /api/v1/training/sessions/:id/complete` grades the stored answers and adds `total_xp_earned` to the slayer.
 
 The rates in a fresh seed are 100, 150, and 200 XP per correct answer, two questions each. Six correct answers are 900 XP. The grade is S when every stored answer is correct, A at 83% and above, B at 66%, C at 50%, and D below that. The summary on screen shows the grade and the XP the server saved.
@@ -125,7 +128,7 @@ After a drill, a battle, or a profile save, the server upserts that slayer's row
 | --- | --- |
 | Password length, unique email and name, breathing style | Server, on register and on profile save |
 | Style carried from the landing card | Browser puts `?style=` on the signup URL. The server stores the style the form submits |
-| Sword locked until level 2, focus until level 3 | Browser, on the dojo cards |
+| Sword locked until level 2, focus until level 3 | Server, when the questions are loaded and when the session starts. The dojo cards use the same levels |
 | Boss locked until its required level | Server, when the session starts |
 | Answer key hidden until the player commits | Server. The public payload has no `correct` flag. `reveal` comes back with the graded answer |
 | Drill grade and drill XP | Server, from the answers it stored. The summary shows that grade and that total |
