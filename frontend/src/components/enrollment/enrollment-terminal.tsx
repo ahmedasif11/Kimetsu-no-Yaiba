@@ -23,7 +23,7 @@ function validatePhase1(formData: any): Record<string, string> {
   else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) errors.email = 'Invalid email format';
 
   if (!formData.password) errors.password = 'Password is required';
-  else if (formData.password.length < 6) errors.password = 'Must be at least 6 characters';
+  else if (formData.password.length < 8) errors.password = 'Must be at least 8 characters';
 
   if (!formData.confirmPassword) errors.confirmPassword = 'Please confirm your password';
   else if (formData.password !== formData.confirmPassword) errors.confirmPassword = 'Passwords do not match';
@@ -220,6 +220,10 @@ export default function EnrollmentTerminal() {
         password: formData.password,
         slayerName: formData.moniker.trim(),
         breathingStyle: formData.breathingStyle!,
+        affiliation: formData.affiliation || undefined,
+        title: formData.slayerTitle || undefined,
+        avatarUrl: formData.avatarUrl || undefined,
+        bannerUrl: formData.bannerUrl || undefined,
       });
 
       toast.success('Soul linked!');
@@ -307,11 +311,6 @@ export default function EnrollmentTerminal() {
                 }}
               />
             ))}
-          </div>
-
-          <div className="flex items-center gap-2 hidden sm:flex">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            <span className="font-label-sm text-[9px] text-green-400 uppercase tracking-widest">Operational</span>
           </div>
 
           <Link href="/auth/login" className="font-label-sm text-[10px] uppercase tracking-widest transition-colors hover:opacity-80" style={{ color: 'var(--accent-color)' }}>
@@ -416,21 +415,17 @@ export default function EnrollmentTerminal() {
 
           {/* Bottom note */}
           <p className="mt-6 text-center font-label-sm text-[9px] uppercase tracking-[0.3em] text-on-surface-variant/25">
-            Synchronizing Cadet Data · Corps HQ · Global Secure Link
+            Flame, water, or sun is saved with the account
           </p>
         </div>
       </main>
 
       {/* ── STATUS BAR ──────────────────────────────────── */}
       <footer className="fixed bottom-0 w-full h-10 sm:h-12 bg-black/70 backdrop-blur-xl border-t border-white/5 flex items-center px-4 sm:px-8 justify-between z-50">
-        <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: 'var(--accent-color)' }} />
-          <span className="font-label-sm text-[9px] text-outline/60 uppercase tracking-[0.2em]">Breathing Lab Online</span>
-        </div>
-        <div className="flex items-center gap-4 sm:gap-6 font-label-sm text-[9px] uppercase tracking-[0.2em]" style={{ color: 'var(--accent-color)', opacity: 0.6 }}>
-          <span className="hidden sm:block">Uptime: 24.5H</span>
-          <Link href="/auth/login" className="hover:opacity-100 transition-opacity">Return to Login</Link>
-        </div>
+        <span className="font-label-sm text-[9px] text-outline/60 uppercase tracking-[0.2em]">Enrollment</span>
+        <Link href="/auth/login" className="font-label-sm text-[9px] uppercase tracking-[0.2em] hover:opacity-100 transition-opacity" style={{ color: 'var(--accent-color)', opacity: 0.6 }}>
+          Return to Login
+        </Link>
       </footer>
 
     </div>
