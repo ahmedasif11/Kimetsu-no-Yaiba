@@ -8,18 +8,22 @@
  * Stage machine:
  *   'active'          → answering questions in the current phase
  *   'phase-complete'  → inter-phase summary card
- *   'session-complete'→ the grade and XP the server saved
+ *   'session-complete'→ full session results + Unleash button
+ *   'unleashed'       → mastery animation, then auto-reset
  *
- * Every answer, including a skip, is posted before the screen moves on.
- * Experience on the summary is the amount the server recorded.
+ * Backend integration:
+ *   - Creates a training session on mount
+ *   - Submits each answer to the backend (fire-and-forget)
+ *   - Completes the session at the end and syncs updated player stats
  */
 
 import { useState, useCallback, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import TrainingQuiz from './training-quiz';
+import TrainingMetricsPanel from './training-metrics';
 import TrainingLog from './training-log';
+import TrainingSlider from './training-slider';
 import ParticleCanvas from './particle-canvas';
+import { useTheme } from '@/components/shared/theme-provider';
 import { usePlayer } from '@/components/providers/player-provider';
 import { toast } from 'sonner';
 import { trainingApi } from '@/lib/api';
@@ -28,51 +32,42 @@ import {
   QUESTIONS_PER_PHASE,
   createInitialSession,
   createLogEntry,
+  evaluateAnswer,
   getCorrectAnswerFeedback,
   getIncorrectAnswerFeedback,
   getSkipFeedback,
   getPhaseCompleteLog,
+  getSessionGrade,
+  calcPhaseXP,
+  updateMetrics,
   type QuizFeedback,
+  type TrainingMetrics,
   type PhaseConfig,
 } from '@/lib/dojo/training-session';
 
-const MODULE_COPY: Record<string, { badge: string; title: string; note: string }> = {
-  breathing: {
-    badge: 'Breathing drill',
-    title: 'Breathing drill',
-    note: 'A study note comes first. The server names the form after you answer.',
-  },
-  sword: {
-    badge: 'Sword drill',
-    title: 'Sword drill',
-    note: 'A study note comes first. The server names the form after you answer.',
-  },
-  focus: {
-    badge: 'Focus drill',
-    title: 'Focus drill',
-    note: 'A study note comes first. The server names the form after you answer.',
-  },
-};
+type Stage = 'active' | 'phase-complete' | 'session-complete' | 'unleashed';
 
-type Stage = 'active' | 'phase-complete' | 'session-complete';
+const THEME_TITLES = {
+  flame: { form: 'FLAME BREATHING: 9th FORM', master: 'Rengoku: Esoteric Art' },
+  water: { form: 'WATER BREATHING: 9th FORM', master: 'Tomioka: Supreme Form' },
+  sun: { form: 'SUN BREATHING: 9th FORM', master: 'Tanjiro: Sun Halo Dragon' },
+} as const;
 
 export default function TrainingArena() {
-  const { updatePlayer, syncFromServer } = usePlayer();
-  const searchParams = useSearchParams();
-  const moduleId = searchParams.get('module') || 'breathing';
+  const { theme } = useTheme();
+  const { addXP, updatePlayer, syncFromServer } = usePlayer();
   const {
     questions: trainingQuestions,
     phases: trainingPhases,
     loading: questionsLoading,
     error: questionsError,
-  } = useTrainingQuestions(moduleId);
+  } = useTrainingQuestions();
 
   const totalPhases = trainingPhases.length;
   const totalQuestions = trainingQuestions.length || totalPhases * QUESTIONS_PER_PHASE;
 
   // ── Session tracking ───────────────────────────────────────────
   const sessionIdRef = useRef<string | null>(null);
-  const submittingRef = useRef(false);
 
   // ── Stage machine ──────────────────────────────────────────────
   const [stage, setStage] = useState<Stage>('active');
@@ -86,8 +81,10 @@ export default function TrainingArena() {
   // ── Session state ─────────────────────────────────────────────
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<QuizFeedback>(null);
+  const [metrics, setMetrics] = useState<TrainingMetrics>(createInitialSession().metrics);
   const [logs, setLogs] = useState(createInitialSession().logs);
-  const [recorded, setRecorded] = useState<{ grade: string; totalXpEarned: number } | null>(null);
+  const [sliderOffset, setSliderOffset] = useState(0.5);
+  const [awakeningActive, setAwakeningActive] = useState(false);
 
   // ── Derived ────────────────────────────────────────────────────
   const currentPhase = trainingPhases[phaseIdx];
@@ -99,25 +96,24 @@ export default function TrainingArena() {
 
   const totalCorrects = phaseCorrects.reduce((a, b) => a + b, 0);
   const totalXPEarned = phaseXP.reduce((a, b) => a + b, 0);
-  const moduleCopy = MODULE_COPY[moduleId] ?? MODULE_COPY.breathing;
+  const sessionPassed = totalQuestions > 0 && totalCorrects >= Math.ceil(totalQuestions * 0.5);
+
+  const titles = THEME_TITLES[theme as keyof typeof THEME_TITLES] ?? THEME_TITLES.flame;
 
   // ── Create backend session on mount ───────────────────────────
   useEffect(() => {
     let cancelled = false;
-    trainingApi.createSession(moduleId)
+    trainingApi.createSession()
       .then((res) => {
         if (!cancelled) {
           sessionIdRef.current = res.data.data.sessionId;
         }
       })
       .catch(() => {
-        if (!cancelled) {
-          sessionIdRef.current = null;
-          toast.error('Could not open a training session. Refresh before answering.');
-        }
+        // Non-fatal — training continues locally
       });
     return () => { cancelled = true; };
-  }, [moduleId]);
+  }, []);
 
   // ── Helpers ────────────────────────────────────────────────────
   const addLog = useCallback(
@@ -134,46 +130,25 @@ export default function TrainingArena() {
   }, []);
 
   // ── Submit answer ──────────────────────────────────────────────
-  const handleSubmit = async () => {
-    if (submittingRef.current || !selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
-    if (!sessionIdRef.current) {
-      toast.error('The dojo session is not ready. Is the API running?');
-      return;
-    }
+  const handleSubmit = () => {
+    if (!selectedId || !currentQuestion || !currentPhase || stage !== 'active') return;
 
-    submittingRef.current = true;
+    const isCorrect = evaluateAnswer(currentQuestion, selectedId);
     const phase = currentPhase;
-    let isCorrect = false;
-    let revealName = '';
-    let xpEarned = 0;
-    try {
-      const res = await trainingApi.submitAnswer(sessionIdRef.current, {
-        phaseNum: phase.phaseNum,
+
+    // Fire-and-forget: record answer in backend
+    if (sessionIdRef.current) {
+      trainingApi.submitAnswer(sessionIdRef.current, {
+        phaseNum:   phase.phaseNum,
         questionId: String(currentQuestion.id),
         selectedId,
-      });
-      isCorrect = Boolean(res.data?.data?.isCorrect);
-      revealName = res.data?.data?.reveal?.correctName ?? '';
-      xpEarned = Number(res.data?.data?.xpEarned ?? 0);
-    } catch (err: unknown) {
-      const response = (err as { response?: { data?: { message?: string; errors?: string[] } } })?.response?.data;
-      const detail = response?.errors?.find((item) => item.includes(' '));
-      toast.error(detail || response?.message || 'That answer was not recorded.');
-      submittingRef.current = false;
-      return;
+      }).catch(() => {/* non-fatal */});
     }
-    submittingRef.current = false;
-
-    const phaseTotal = phaseXP[phaseIdx] + xpEarned;
-    setPhaseXP((prev) => {
-      const next = [...prev];
-      next[phaseIdx] = phaseTotal;
-      return next;
-    });
 
     if (isCorrect) {
-      const { log } = getCorrectAnswerFeedback(currentQuestion, phase);
-      addLog({ ...log, xp: `+${xpEarned} XP` });
+      const { metrics: delta, log } = getCorrectAnswerFeedback(currentQuestion, phase);
+      setMetrics((prev) => updateMetrics(prev, delta));
+      addLog(log);
       setPhaseCorrects((prev) => {
         const next = [...prev];
         next[phaseIdx] += 1;
@@ -181,24 +156,30 @@ export default function TrainingArena() {
       });
       triggerFeedback('success');
     } else {
-      const { log } = getIncorrectAnswerFeedback(currentQuestion, phase);
-      addLog({ ...log, xp: `+${xpEarned} XP` });
-      if (revealName) {
-        addLog({
-          title: 'Form revealed',
-          meta: revealName,
-          xp: '0 XP',
-          type: 'neutral',
-        });
-      }
+      const { metrics: delta, log } = getIncorrectAnswerFeedback(currentQuestion, phase);
+      setMetrics((prev) => updateMetrics(prev, delta));
+      addLog(log);
       triggerFeedback('error');
     }
 
     setSelectedId(null);
 
+    // ── LAST QUESTION LOGIC ──
     if (qIdxInPhase === QUESTIONS_PER_PHASE - 1) {
       const newCorrectCount = phaseCorrects[phaseIdx] + (isCorrect ? 1 : 0);
-      addLog(getPhaseCompleteLog(phase, newCorrectCount, phaseTotal));
+      const xpEarned = calcPhaseXP(phase, newCorrectCount);
+
+      setTimeout(() => { addXP(xpEarned); }, 0);
+
+      const log = getPhaseCompleteLog(phase, newCorrectCount, xpEarned);
+      addLog(log);
+
+      setPhaseXP((prev) => {
+        const next = [...prev];
+        next[phaseIdx] = xpEarned;
+        return next;
+      });
+
       setStage('phase-complete');
       return;
     }
@@ -206,86 +187,85 @@ export default function TrainingArena() {
     setQIdxInPhase((i) => i + 1);
   };
 
-  const handleSkip = async () => {
-    if (!currentQuestion || !currentPhase || stage !== 'active') return;
-    if (!sessionIdRef.current) {
-      toast.error('The dojo session is not ready. Is the API running?');
-      return;
-    }
-    try {
-      await trainingApi.submitAnswer(sessionIdRef.current, {
-        phaseNum: currentPhase.phaseNum,
-        questionId: String(currentQuestion.id),
-        skipped: true,
-      });
-    } catch {
-      toast.error('That skip was not recorded.');
-      return;
-    }
+  const handleSkip = () => {
+    if (!currentQuestion || stage !== 'active') return;
     addLog(getSkipFeedback(currentQuestion));
     setSelectedId(null);
 
     if (qIdxInPhase < QUESTIONS_PER_PHASE - 1) {
       setQIdxInPhase((i) => i + 1);
-      return;
+    } else {
+      const xpEarned = calcPhaseXP(currentPhase, phaseCorrects[phaseIdx]);
+      addLog(getPhaseCompleteLog(currentPhase, phaseCorrects[phaseIdx], xpEarned));
+      setPhaseXP((px) => { const n = [...px]; n[phaseIdx] = xpEarned; return n; });
+      if (xpEarned > 0) addXP(xpEarned);
+      window.setTimeout(() => setStage('phase-complete'), 200);
     }
-    addLog(getPhaseCompleteLog(currentPhase, phaseCorrects[phaseIdx], phaseXP[phaseIdx]));
-    setStage('phase-complete');
   };
 
-  const applyPlayer = (updated: {
-    level: number;
-    xp: number;
-    xpInLevel?: number;
-    xpToNextLevel: number;
-    rank: string;
-    rankNumeric: number;
-    breathingMastery: number;
-    concentration: number;
-    vitalityLevel: number;
-  }) => {
-    updatePlayer({
-      level: updated.level,
-      xp: updated.xp,
-      xpInLevel: updated.xpInLevel ?? 0,
-      xpToNextLevel: updated.xpToNextLevel,
-      rank: updated.rank,
-      rankNumeric: updated.rankNumeric,
-      breathingMastery: updated.breathingMastery,
-      concentration: updated.concentration,
-      vitalityLevel: updated.vitalityLevel,
-    });
-  };
-
+  // ── Advance to next phase ──────────────────────────────────────
   const handleAdvancePhase = () => {
     if (phaseIdx < totalPhases - 1) {
       setPhaseIdx((i) => i + 1);
       setQIdxInPhase(0);
       setStage('active');
-      return;
+    } else {
+      setStage('session-complete');
+
+      // Complete session in backend and sync updated player
+      if (sessionIdRef.current) {
+        trainingApi.completeSession(sessionIdRef.current, {
+          precision: metrics.precision,
+          hr:        metrics.hr,
+          spirit:    metrics.spirit,
+        })
+          .then((res) => {
+            const updated = res.data?.data?.updatedPlayer;
+            if (updated) {
+              updatePlayer({
+                level:            updated.level,
+                xp:               updated.xp,
+                xpToNextLevel:    updated.xpToNextLevel,
+                rank:             updated.rank,
+                rankNumeric:      updated.rankNumeric,
+                breathingMastery: updated.breathingMastery,
+                concentration:    updated.concentration,
+                vitalityLevel:    updated.vitalityLevel,
+              });
+            }
+          })
+          .catch(() => {
+            syncFromServer();
+          });
+      }
     }
-    if (!sessionIdRef.current) {
-      toast.error('This drill was not recorded.');
-      return;
-    }
-    trainingApi.completeSession(sessionIdRef.current)
-      .then((res) => {
-        const data = res.data?.data;
-        if (data?.updatedPlayer) applyPlayer(data.updatedPlayer);
-        setRecorded({
-          grade: data?.grade ?? '—',
-          totalXpEarned: data?.totalXpEarned ?? totalXPEarned,
-        });
-        setStage('session-complete');
-      })
-      .catch(() => {
-        toast.error('The drill could not be saved.');
-        syncFromServer();
+  };
+
+  // ── Unleash ────────────────────────────────────────────────────
+  const handleUnleash = () => {
+    if (sessionPassed) {
+      addLog({
+        title: 'Ninth Form Manifested',
+        meta: 'MASTERY ACHIEVED — SPIRIT SURGE',
+        xp: '+500 XP BONUS',
+        type: 'success',
       });
+      addXP(500);
+      setMetrics({ precision: 100, hr: 100, spirit: 100 });
+      setAwakeningActive(true);
+      window.setTimeout(() => {
+        setAwakeningActive(false);
+        handleReset();
+      }, 3200);
+    } else {
+      toast.error(`${Math.ceil(totalQuestions * 0.5)} correct answers needed — earned ${totalCorrects}/${totalQuestions}`, { duration: 3000 });
+      handleReset();
+    }
   };
 
   const handleReset = () => {
-    trainingApi.createSession(moduleId)
+    // Create a new session when resetting
+    trainingApi.createSession()
       .then((res) => { sessionIdRef.current = res.data.data.sessionId; })
       .catch(() => { sessionIdRef.current = null; });
 
@@ -297,13 +277,16 @@ export default function TrainingArena() {
     setPhaseXP([0, 0, 0]);
     setSelectedId(null);
     setFeedback(null);
+    setMetrics(initial.metrics);
     setLogs(initial.logs);
-    setRecorded(null);
+    setSliderOffset(0.5);
   };
 
   // ── Phase dots ─────────────────────────────────────────────────
   const totalDots = totalQuestions;
   const answeredSoFar = phaseIdx * QUESTIONS_PER_PHASE + qIdxInPhase;
+
+  const { grade, color: gradeColor } = getSessionGrade(totalCorrects, totalQuestions);
 
   if (questionsLoading) {
     return (
@@ -338,6 +321,23 @@ export default function TrainingArena() {
     <>
       <ParticleCanvas />
 
+      {/* Awakening overlay */}
+      {awakeningActive && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center pointer-events-none"
+          style={{ background: 'radial-gradient(circle, var(--surge-color) 0%, rgba(0,0,0,0.97) 100%)' }}
+        >
+          <div className="text-center">
+            <h2 className="font-display-xl text-[72px] text-white tracking-[0.4em] uppercase mb-4 drop-shadow-[0_0_30px_var(--primary-color)]">
+              Mastery Achieved
+            </h2>
+            <p className="font-label-sm text-2xl uppercase tracking-[0.8em] text-primary">
+              Ninth Form Unleashed
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col p-margin-desktop gap-gutter">
 
         {/* ── Header ────────────────────────────────────────────── */}
@@ -345,7 +345,7 @@ export default function TrainingArena() {
           <div className="space-y-3">
             <div className="flex items-center gap-4 flex-wrap">
               <span className="bg-secondary-container text-on-secondary-container px-3 py-1 font-label-sm text-[10px] tracking-widest uppercase">
-                {moduleCopy.badge}
+                Breathing Mastery
               </span>
               {/* Phase progress dots */}
               <div className="flex items-center gap-2">
@@ -372,10 +372,10 @@ export default function TrainingArena() {
               </div>
             </div>
             <h1 className="font-display-xl text-2xl md:text-3xl text-white uppercase tracking-widest">
-              {moduleCopy.title}
+              {titles.form}
             </h1>
             <p className="font-label-sm text-[11px] text-primary/70 uppercase tracking-[0.3em]">
-              {moduleCopy.note}
+              {titles.master}
             </p>
           </div>
 
@@ -430,15 +430,25 @@ export default function TrainingArena() {
                 }))}
                 totalCorrects={totalCorrects}
                 totalQuestions={totalQuestions}
-                totalXP={recorded?.totalXpEarned ?? totalXPEarned}
-                grade={recorded?.grade ?? '—'}
+                totalXP={totalXPEarned}
+                grade={grade}
+                gradeColor={gradeColor}
+                sessionPassed={sessionPassed}
+                onUnleash={handleUnleash}
                 onReset={handleReset}
               />
             )}
+
+            {/* Breath timing slider (always visible during active + phase-complete) */}
+            {stage !== 'session-complete' && stage !== 'unleashed' && (
+              <TrainingSlider offset={sliderOffset} setOffset={setSliderOffset} />
+            )}
           </div>
 
+          {/* Right column — metrics + log */}
           {(stage === 'active' || stage === 'phase-complete') && (
             <div className="w-full lg:w-80 flex flex-col gap-gutter flex-shrink-0">
+              <TrainingMetricsPanel metrics={metrics} />
               <TrainingLog logs={logs} />
             </div>
           )}
@@ -485,7 +495,7 @@ function PhaseCompleteCard({
       <p className="text-on-surface-variant leading-relaxed max-w-lg mb-8 relative z-10">
         {isPerfect
           ? `Flawless form — ${phase.name} phase mastered. Your spirit aligns with the technique.`
-          : `${correct}/${QUESTIONS_PER_PHASE} forms named. The XP above is what the server recorded for this phase.`}
+          : `${correct}/${QUESTIONS_PER_PHASE} techniques perfected. Continue refining your form in the next phase.`}
       </p>
 
       <div className="flex items-center gap-6 mb-10 relative z-10">
@@ -498,6 +508,15 @@ function PhaseCompleteCard({
           <span className="font-label-sm text-[9px] text-on-surface-variant uppercase tracking-widest">XP Earned</span>
           <span className="font-headline-lg text-2xl text-primary">+{xpEarned}</span>
         </div>
+        {isPerfect && (
+          <>
+            <div className="w-px h-10 bg-outline-variant/30" />
+            <div className="flex flex-col">
+              <span className="font-label-sm text-[9px] text-primary/70 uppercase tracking-widest">Bonus</span>
+              <span className="font-headline-lg text-2xl text-primary">Included</span>
+            </div>
+          </>
+        )}
       </div>
 
       <button
@@ -517,6 +536,9 @@ function SessionCompleteCard({
   totalQuestions,
   totalXP,
   grade,
+  gradeColor,
+  sessionPassed,
+  onUnleash,
   onReset,
 }: {
   phaseResults: { phase: PhaseConfig; correct: number; xp: number }[];
@@ -524,6 +546,9 @@ function SessionCompleteCard({
   totalQuestions: number;
   totalXP: number;
   grade: string;
+  gradeColor: string;
+  sessionPassed: boolean;
+  onUnleash: () => void;
   onReset: () => void;
 }) {
   return (
@@ -533,16 +558,16 @@ function SessionCompleteCard({
       </div>
 
       <div className="flex items-center gap-6 mb-6 relative z-10">
-        <div className="w-20 h-20 border-2 border-primary/40 flex items-center justify-center bg-primary/10">
-          <span className="font-display-xl text-5xl font-black text-primary">{grade}</span>
+        <div className={`w-20 h-20 border-2 border-primary/40 flex items-center justify-center bg-primary/10 ${gradeColor}`}>
+          <span className={`font-display-xl text-5xl font-black ${gradeColor}`}>{grade}</span>
         </div>
         <div>
-          <p className="font-label-sm text-[9px] text-on-surface-variant uppercase tracking-widest mb-1">Drill recorded</p>
+          <p className="font-label-sm text-[9px] text-on-surface-variant uppercase tracking-widest mb-1">Session Complete</p>
           <h2 className="font-headline-lg text-3xl text-white">
-            Grade {grade}
+            {sessionPassed ? 'Trial Passed' : 'Trial Incomplete'}
           </h2>
           <p className="font-label-sm text-[10px] text-primary/70 uppercase tracking-widest mt-1">
-            {totalCorrects}/{totalQuestions} forms named
+            {totalCorrects}/{totalQuestions} Techniques Perfected
           </p>
         </div>
       </div>
@@ -558,22 +583,36 @@ function SessionCompleteCard({
       </div>
 
       <div className="flex items-center gap-4 mb-8 relative z-10">
-        <span className="font-label-sm text-[9px] text-on-surface-variant uppercase tracking-widest">XP saved</span>
+        <span className="font-label-sm text-[9px] text-on-surface-variant uppercase tracking-widest">Total XP Earned</span>
         <span className="font-headline-lg text-2xl text-primary">+{totalXP}</span>
+        {sessionPassed && (
+          <span className="font-label-sm text-[9px] text-primary/70 border border-primary/30 px-2 py-0.5 uppercase tracking-widest">
+            +500 UNLEASH BONUS READY
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-4 relative z-10">
-        <Link
-          href="/dojo"
-          className="shimmer-btn flex-1 py-4 bg-primary text-on-primary font-headline-lg text-sm tracking-widest uppercase transition-all active:scale-95 text-center"
-        >
-          Back to the dojo
-        </Link>
+        {sessionPassed ? (
+          <button
+            onClick={onUnleash}
+            className="shimmer-btn flex-1 py-4 bg-primary text-on-primary font-headline-lg text-sm tracking-widest uppercase transition-all active:scale-95 outer-glow hover:brightness-110"
+          >
+            ⚡ Unleash Ninth Form
+          </button>
+        ) : (
+          <button
+            onClick={onReset}
+            className="shimmer-btn flex-1 py-4 bg-primary text-on-primary font-headline-lg text-sm tracking-widest uppercase transition-all active:scale-95"
+          >
+            Retry Training
+          </button>
+        )}
         <button
           onClick={onReset}
           className="px-8 py-4 border border-primary/40 text-primary font-headline-lg text-sm tracking-widest uppercase hover:bg-primary/10 transition-all active:scale-95"
         >
-          Drill again
+          New Session
         </button>
       </div>
     </div>

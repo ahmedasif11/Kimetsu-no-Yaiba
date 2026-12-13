@@ -18,6 +18,7 @@ export interface QuizOption {
   id: number;
   form: string;
   name: string;
+  correct: boolean;
 }
 
 export interface QuizScenario {
@@ -25,7 +26,6 @@ export interface QuizScenario {
   tier: BattleTier;
   bossAction: string;
   question: string;
-  lesson: string;
   options: QuizOption[];
 }
 

@@ -23,7 +23,6 @@ export type SignupData = {
   affiliation?: string;
   title?: string;
   avatarUrl?: string;
-  bannerUrl?: string;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

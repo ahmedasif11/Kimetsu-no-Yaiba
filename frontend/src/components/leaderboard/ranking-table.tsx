@@ -119,13 +119,7 @@ export default function RankingTable() {
       ) : filtered.length === 0 ? (
         <div className="p-12 text-center">
           <span className="material-symbols-outlined text-4xl text-on-surface-variant mb-3 block">search_off</span>
-          <p className="font-label-sm text-on-surface-variant uppercase tracking-widest">
-            {isError
-              ? 'The board could not be loaded. Is the API running?'
-              : search.trim()
-                ? `No slayers found for "${search}"`
-                : 'The board is empty. Experience from a drill or a hunt shows up here.'}
-          </p>
+          <p className="font-label-sm text-on-surface-variant uppercase tracking-widest">No slayers found for &quot;{search}&quot;</p>
         </div>
       ) : (
         <div className="overflow-x-auto custom-scrollbar-main">

@@ -6,7 +6,6 @@ import { DEFAULT_PLAYER, SLAYER_RANKS, type PlayerProfile } from '@/lib/types/pl
 import { resolveImageSrc } from '@/lib/constants/assets';
 import { useAuth } from '@/components/providers/auth-provider';
 import { userApi } from '@/lib/api';
-import { progressFromTotalXp } from '@/lib/progression';
 
 interface PlayerContextType {
   player: PlayerProfile;
@@ -24,7 +23,6 @@ const STORAGE_KEY = 'kng-player-v2';
 
 function buildPlayerFromAuth(authUser: NonNullable<ReturnType<typeof useAuth>['user']>): PlayerProfile {
   const rankInfo = SLAYER_RANKS[authUser.level] ?? { rank: authUser.rank ?? 'Mizunoto', rankNumeric: authUser.rankNumeric ?? 1 };
-  const progress = progressFromTotalXp(authUser.xp ?? 0);
   return {
     ...DEFAULT_PLAYER,
     id:                authUser.id,
@@ -34,10 +32,9 @@ function buildPlayerFromAuth(authUser: NonNullable<ReturnType<typeof useAuth>['u
     breathingStyle:    (authUser.breathingStyle as 'flame' | 'water' | 'sun') || 'flame',
     affiliation:       authUser.affiliation || DEFAULT_PLAYER.affiliation,
     title:             authUser.title || DEFAULT_PLAYER.title,
-    level:             authUser.level ?? progress.level,
+    level:             authUser.level ?? 1,
     xp:                authUser.xp ?? 0,
-    xpInLevel:         authUser.xpInLevel ?? progress.xpInLevel,
-    xpToNextLevel:     authUser.xpToNextLevel ?? progress.xpToNextLevel,
+    xpToNextLevel:     authUser.xpToNextLevel ?? 500,
     rank:              rankInfo.rank,
     rankNumeric:       rankInfo.rankNumeric,
     spiritEnergy:      authUser.spiritEnergy ?? 100,
@@ -112,7 +109,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         vitalityLevel:    stats.vitalityLevel,
         level:            stats.level,
         xp:               stats.xp,
-        xpInLevel:        stats.xpInLevel,
         xpToNextLevel:    stats.xpToNextLevel,
         rank:             stats.rank,
         rankNumeric:      SLAYER_RANKS[stats.level]?.rankNumeric ?? prev.rankNumeric,
@@ -124,21 +120,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const addXP = useCallback((amount: number) => {
     setPlayer((prev) => {
-      const progress = progressFromTotalXp(prev.xp + amount);
-      if (progress.level > prev.level) {
+      const newXp = prev.xp + amount;
+      const leveledUp = newXp >= prev.xpToNextLevel;
+      const newLevel = leveledUp ? Math.min(prev.level + 1, 10) : prev.level;
+      const rankInfo = SLAYER_RANKS[newLevel] ?? { rank: prev.rank, rankNumeric: prev.rankNumeric };
+
+      if (leveledUp) {
         window.setTimeout(() => {
-          toast.success(`Level Up! You are now ${progress.rank} — Lv.${progress.level}`, { duration: 4000 });
+          toast.success(`Level Up! You are now ${rankInfo.rank} — Lv.${newLevel}`, { duration: 4000 });
         }, 100);
       }
 
       return {
         ...prev,
-        xp:            progress.xp,
-        xpInLevel:     progress.xpInLevel,
-        xpToNextLevel: progress.xpToNextLevel,
-        level:         progress.level,
-        rank:          progress.rank,
-        rankNumeric:   progress.rankNumeric,
+        xp:            leveledUp ? Math.max(0, newXp - prev.xpToNextLevel) : newXp,
+        xpToNextLevel: leveledUp ? Math.round(prev.xpToNextLevel * 1.4) : prev.xpToNextLevel,
+        level:         newLevel,
+        rank:          rankInfo.rank,
+        rankNumeric:   rankInfo.rankNumeric,
       };
     });
   }, []);

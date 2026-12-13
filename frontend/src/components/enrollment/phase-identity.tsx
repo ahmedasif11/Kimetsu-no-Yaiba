@@ -69,7 +69,7 @@ export default function PhaseIdentity({ formData, updateForm, onStyleChange = ()
   const [showConfirm, setShowConfirm] = useState(false);
   const { theme } = useTheme();
 
-  const passStrength = formData.password.length === 0 ? 0 : formData.password.length < 8 ? 1 : formData.password.length < 12 ? 2 : 3;
+  const passStrength = formData.password.length === 0 ? 0 : formData.password.length < 6 ? 1 : formData.password.length < 10 ? 2 : 3;
   const passColors = ['', 'bg-red-500', 'bg-yellow-400', 'bg-green-400'];
 
   const labelStyle = { color: 'var(--accent-color)', opacity: 0.75 };

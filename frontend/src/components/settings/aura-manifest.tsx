@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useTheme } from '@/components/shared/theme-provider';
 import { ThemeData } from './types';
 
@@ -32,6 +33,8 @@ const themes: Record<string, ThemeData> = {
 
 export default function AuraManifest() {
   const { theme, setTheme } = useTheme();
+  const [auraIntensity, setAuraIntensity] = useState(85);
+  const [backgroundBloom, setBackgroundBloom] = useState(40);
 
   return (
     <section className="glass-panel p-8 relative overflow-hidden">
@@ -58,9 +61,36 @@ export default function AuraManifest() {
           </button>
         ))}
       </div>
-      <p className="mt-6 font-label-sm text-[10px] text-on-surface-variant uppercase tracking-widest">
-        Sealing the configuration saves this style on your profile.
-      </p>
+      <div className="mt-8 space-y-6">
+        <div>
+          <div className="flex justify-between mb-3">
+            <label className="font-label-sm text-[10px] uppercase text-on-surface-variant tracking-widest">Aura Intensity</label>
+            <span className="font-label-sm text-[10px] text-primary transition-colors">{auraIntensity}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={auraIntensity}
+            onChange={(e) => setAuraIntensity(Number(e.target.value))}
+            className="custom-slider"
+          />
+        </div>
+        <div>
+          <div className="flex justify-between mb-3">
+            <label className="font-label-sm text-[10px] uppercase text-on-surface-variant tracking-widest">Background Bloom</label>
+            <span className="font-label-sm text-[10px] text-primary transition-colors">{backgroundBloom}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={backgroundBloom}
+            onChange={(e) => setBackgroundBloom(Number(e.target.value))}
+            className="custom-slider"
+          />
+        </div>
+      </div>
     </section>
   );
 }

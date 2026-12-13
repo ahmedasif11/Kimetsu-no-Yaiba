@@ -32,21 +32,6 @@ class BattleSession(Document):
     phases_reached  = IntField(default=1)
     combo_peak      = IntField(default=0)
 
-    # Server-owned combat state. Client HP and victory claims are not trusted.
-    boss_hp        = FloatField(default=100)
-    player_hp      = IntField(default=0)
-    max_player_hp  = IntField(default=900)
-    player_level   = IntField(default=1)
-    spirit         = IntField(default=0)
-    combo          = IntField(default=0)
-    volt_cd        = IntField(default=0)
-    sun_cd         = IntField(default=0)
-    phase_num      = IntField(default=1)
-    action_count   = IntField(default=0)
-    last_stage     = StringField(default="active")
-    last_correct   = IntField(default=-1)  # -1 unknown, 0 false, 1 true
-    last_action_key = StringField(default="")
-
     actions      = ListField(EmbeddedDocumentField(BattleAction))
     total_rounds = IntField(default=0)
     correct_answers = IntField(default=0)

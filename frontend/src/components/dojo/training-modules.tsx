@@ -3,19 +3,20 @@
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { TRAINING_MODULES } from '@/lib/dojo/dojo-catalog';
-import { QUESTIONS_PER_PHASE, TRAINING_PHASES } from '@/lib/dojo/training-session';
 import { usePlayer } from '@/components/providers/player-provider';
 
-/** A perfect drill pays this much. It matches the per-answer rates the server records. */
-const DRILL_XP = TRAINING_PHASES.reduce(
-  (sum, phase) => sum + phase.xpPerCorrect * QUESTIONS_PER_PHASE,
-  0,
-);
+// XP reward per module (shown on card)
+// API integration: // const { data: moduleRewards } = useGetModuleRewards();
+const MODULE_XP: Record<string, number> = {
+  breathing: 450,
+  sword: 550,
+  focus: 650,
+};
 
 /**
- * Minimum player level to open each module.
- * Breathing at 1, sword at 2, focus at 3.
- * The server uses the same numbers in TRAINING_MODULE_MIN_LEVEL.
+ * Minimum player level to access each module.
+ * Breathing unlocks first (level 1), then Sword (level 2), then Focus (level 3).
+ * API integration: // const { data: moduleLocks } = useGetModuleLockRequirements();
  */
 const MODULE_MIN_LEVEL: Record<string, number> = {
   breathing: 1,
@@ -66,7 +67,7 @@ export default function TrainingModules() {
         {TRAINING_MODULES.map((module) => {
           const styles = colorStyles[module.color];
           const minLevel = MODULE_MIN_LEVEL[module.id] ?? 1;
-          const xpReward = DRILL_XP;
+          const xpReward = MODULE_XP[module.id] ?? 300;
           const isLocked = player.level < minLevel;
 
           return (

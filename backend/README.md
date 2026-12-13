@@ -6,10 +6,10 @@ Production-ready REST API built with Flask, MongoDB, and JWT auth.
 
 ```bash
 # 1. Make sure MongoDB is running (local or Atlas)
-# 2. Copy the example env and fill in your values
-cp .env.example .env
+# 2. Copy .env and fill in your values
+cp .env .env.local
 
-# 3. Run the server (port 5000, which the Next.js app proxies to)
+# 3. Run the server (port 8000 by default)
 cd backend
 python run.py
 
@@ -30,10 +30,9 @@ Routes → Services → Models
 | **Routes**   | HTTP request/response only — no logic       |
 | **Services** | All business logic and DB orchestration     |
 | **Models**   | MongoEngine documents — schema + serialise  |
-| **Utils**    | Pure helpers: response, validators, paging, rank math |
+| **Utils**    | Pure helpers: response, validators, paging  |
+| **Schemas**  | Marshmallow input validation                |
 | **Middlewares** | JWT auth guard, global error handlers    |
-
-Quiz responses omit the answer key. `POST /battles/sessions/:id/complete` ignores a client-supplied outcome and replays stored answers. Training grades use those recorded answers too. After pulling this version, re-seed with `python seed.py --force`.
 
 ## API Reference  `BASE: /api/v1`
 
@@ -52,8 +51,7 @@ Quiz responses omit the answer key. `POST /battles/sessions/:id/complete` ignore
 | GET    | `/users/profile`   | JWT  | Get full profile      |
 | PATCH  | `/users/profile`   | JWT  | Update profile fields |
 | GET    | `/users/stats`     | JWT  | Combat stats summary  |
-
-Portraits and banners are image URLs stored on the profile. The API does not accept file uploads.
+| POST   | `/users/avatar`    | JWT  | Upload avatar image   |
 
 ### Battles
 | Method | Path                                    | Auth | Description              |
@@ -67,7 +65,7 @@ Portraits and banners are image URLs stored on the profile. The API does not acc
 ### Training
 | Method | Path                                      | Auth | Description               |
 |--------|-------------------------------------------|------|---------------------------|
-| POST   | `/training/sessions`                      | JWT  | Start a drill. Body `module` is `breathing`, `sword`, or `focus`. Sword needs level 2. Focus needs level 3 |
+| POST   | `/training/sessions`                      | JWT  | Start training session    |
 | POST   | `/training/sessions/:id/answers`          | JWT  | Submit answer             |
 | POST   | `/training/sessions/:id/complete`         | JWT  | Finish session + award XP |
 | GET    | `/training/history`                       | JWT  | Paginated training history|
@@ -83,9 +81,9 @@ Portraits and banners are image URLs stored on the profile. The API does not acc
 | Method | Path                        | Auth | Description                     |
 |--------|-----------------------------|------|---------------------------------|
 | GET    | `/quiz/battle?tier=normal`  | JWT  | Questions for a battle tier     |
-| GET    | `/quiz/training?module=`    | JWT  | Questions for one drill. A locked module is refused |
+| GET    | `/quiz/training`            | JWT  | Training questions              |
 | GET    | `/quiz/:id`                 | JWT  | Single question (no answer)     |
-| POST   | `/quiz/:id/verify`          | JWT  | Re-check an answer already recorded in a session |
+| POST   | `/quiz/:id/verify`          | JWT  | Verify selected answer          |
 
 ## Standard Response Format
 
@@ -162,8 +160,7 @@ console.log(profile.data.slayerName);
 const { data: session } = await api.post('/battles/sessions', { tier: 'normal' });
 // -> session.data.sessionId
 
-// Complete battle. The server ignores outcome, bossHpFinal, playerHpFinal,
-// and comboPeak. It replays the hits it stored.
+// Complete battle
 await api.post(`/battles/sessions/${sessionId}/complete`, {
   outcome: 'victory',
   bossHpFinal: 0,
@@ -179,7 +176,7 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 | `SECRET_KEY`              | `change-me-in-production`                       | **Yes**  |
 | `JWT_SECRET_KEY`          | `jwt-secret-change-me`                          | **Yes**  |
 | `MONGODB_URI`             | `mongodb://localhost:27017/kimetsu_no_gakusha`  | **Yes**  |
-| `PORT`                    | `5000`                                          | No       |
+| `PORT`                    | `8000`                                          | No       |
 | `FLASK_ENV`               | `development`                                   | No       |
 | `CORS_ORIGINS`            | `*`                                             | No       |
 | `JWT_ACCESS_EXPIRES_HOURS`| `24`                                            | No       |
@@ -191,7 +188,6 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 - [ ] Set `MONGODB_URI` to your Atlas/production cluster
 - [ ] Set `CORS_ORIGINS` to your frontend domain(s) only
 - [ ] Set `FLASK_ENV=production` and `FLASK_DEBUG=false`
-- [ ] Run with Gunicorn on the same port the web app expects: `gunicorn -w 4 -b 0.0.0.0:5000 "app:create_app()"`
+- [ ] Run with Gunicorn: `gunicorn -w 4 -b 0.0.0.0:8000 "app:create_app()"`
+- [ ] Add rate limiting (flask-limiter) for auth routes
 - [ ] Enable MongoDB authentication on the cluster
-
-`FLASK_ENV=production` refuses to boot when the secret keys are still the template values, debug is on, or `CORS_ORIGINS` is `*`. Auth routes are rate limited per process. Liveness: `GET /api/v1/health`. Uploaded avatars are served from `/api/v1/uploads/...`.

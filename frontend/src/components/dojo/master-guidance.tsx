@@ -30,13 +30,13 @@ export default function MasterGuidance() {
           <div className="flex flex-wrap gap-4 mt-2">
             <div className="px-3 py-1 bg-primary/10 border border-primary/30 rounded flex items-center gap-2">
               <span className="material-symbols-outlined text-xs text-primary">history_edu</span>
-              <span className="font-label-sm text-[10px] text-primary uppercase">Breathing, sword, and focus are separate drills</span>
+              <span className="font-label-sm text-[10px] text-primary uppercase">Ancient Wisdom Unlocked</span>
             </div>
             <Link
-              href="/dojo/training?module=breathing"
+              href="/dojo/training"
               className="px-4 py-2 bg-primary/20 border border-primary/40 text-primary font-label-sm text-[10px] uppercase tracking-widest hover:bg-primary/30 transition-all active:scale-95"
             >
-              Start the breathing drill
+              Begin Training
             </Link>
           </div>
         </div>

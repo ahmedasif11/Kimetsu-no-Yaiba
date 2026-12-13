@@ -200,8 +200,6 @@ function AbilityButton({
 
   return (
     <button
-      type="button"
-      aria-label={`${name}. ${description}`}
       onClick={canUse ? onClick : undefined}
       disabled={!canUse}
       className={`group flex-1 lg:min-w-[170px] relative px-5 py-3 border-2 overflow-hidden active:scale-95 transition-all ${colorClass} ${canUse ? `${activeGlow} hover:brightness-110` : 'opacity-50 cursor-not-allowed grayscale'}`}

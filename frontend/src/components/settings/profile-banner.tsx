@@ -1,7 +1,5 @@
 'use client';
 
-import { usePlayer } from '@/components/providers/player-provider';
-
 const banners = [
   {
     label: 'Eternal Flame',
@@ -14,47 +12,28 @@ const banners = [
 ];
 
 export default function ProfileBanner() {
-  const { player, updatePlayer } = usePlayer();
-
   return (
     <section className="glass-panel p-8">
-      <h3 className="font-headline-lg text-xl text-primary mb-2 flex items-center gap-3 transition-colors">
+      <h3 className="font-headline-lg text-xl text-primary mb-6 flex items-center gap-3 transition-colors">
         <span className="material-symbols-outlined">wallpaper</span>
         <span className="tracking-widest uppercase text-sm">Profile Banner</span>
       </h3>
-      <p className="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-widest mb-6">
-        Pick a strip. Seal configuration stores the image address. There is no file upload.
-      </p>
-      {player.bannerUrl && (
-        <div className="relative h-16 mb-4 border border-primary/40 overflow-hidden">
-          <img alt="Current banner" className="w-full h-full object-cover" src={player.bannerUrl} />
-        </div>
-      )}
       <div className="space-y-4">
-        {banners.map((banner) => {
-          const selected = player.bannerUrl === banner.image;
-          return (
-            <button
-              key={banner.label}
-              type="button"
-              onClick={() => updatePlayer({ bannerUrl: banner.image })}
-              className={`relative h-20 w-full border bg-surface-container overflow-hidden text-left transition-colors duration-500 ${
-                selected ? 'border-primary' : 'border-primary/20'
-              }`}
-            >
-              <img
-                alt={banner.label}
-                className="w-full h-full object-cover opacity-40 hover:opacity-100 transition-opacity"
-                src={banner.image}
-              />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="font-label-sm text-[10px] uppercase tracking-widest text-white drop-shadow-lg">
-                  {banner.label}{selected ? ' · selected' : ''}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+        {banners.map((banner) => (
+          <div
+            key={banner.label}
+            className="relative h-20 border border-primary/20 bg-surface-container overflow-hidden group cursor-pointer transition-colors duration-500"
+          >
+            <img
+              alt={banner.label}
+              className="w-full h-full object-cover opacity-40 group-hover:opacity-100 transition-opacity"
+              src={banner.image}
+            />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <span className="font-label-sm text-[10px] uppercase tracking-widest text-white drop-shadow-lg">{banner.label}</span>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

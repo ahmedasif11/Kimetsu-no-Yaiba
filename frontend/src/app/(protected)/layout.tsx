@@ -58,10 +58,8 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
       <ParticleCanvas />
 
       {isOpen && (
-        <button
-          type="button"
-          aria-label="Close menu"
-          className="fixed inset-0 bg-black/60 z-40 md:hidden cursor-pointer"
+        <div
+          className="fixed inset-0 bg-black/60 z-40 md:hidden"
           onClick={close}
         />
       )}

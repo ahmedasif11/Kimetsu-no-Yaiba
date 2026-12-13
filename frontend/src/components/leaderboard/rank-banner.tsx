@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { leaderboardApi } from '@/lib/api';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -17,6 +16,10 @@ export default function RankBanner() {
     enabled: isAuthenticated,
     retry: 1,
   });
+
+  const handleClimbRanks = () => {
+    window.dispatchEvent(new CustomEvent('climbRanks'));
+  };
 
   const rankNum    = myRankData?.rank ?? null;
   const xpNeeded  = myRankData?.xpToNextRank ?? null;
@@ -67,13 +70,13 @@ export default function RankBanner() {
               {xpNeeded.toLocaleString()} XP to next rank
             </p>
           )}
-          <Link
-            href="/dojo"
-            className="bg-white font-bold px-6 py-2 uppercase tracking-tighter hover:bg-opacity-90 transition-colors active:scale-95"
+          <button
+            onClick={handleClimbRanks}
+            className="bg-white font-bold px-6 py-2 uppercase tracking-tighter hover:bg-opacity-90 transition-colors active:scale-95 pulse-animation"
             style={{ color: 'var(--primary-color)' }}
           >
-            Earn experience
-          </Link>
+            Climb Ranks
+          </button>
         </div>
       </div>
     </div>
