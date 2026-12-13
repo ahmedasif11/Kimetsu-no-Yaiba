@@ -162,7 +162,8 @@ console.log(profile.data.slayerName);
 const { data: session } = await api.post('/battles/sessions', { tier: 'normal' });
 // -> session.data.sessionId
 
-// Complete battle
+// Complete battle. The server ignores outcome, bossHpFinal, playerHpFinal,
+// and comboPeak. It replays the hits it stored.
 await api.post(`/battles/sessions/${sessionId}/complete`, {
   outcome: 'victory',
   bossHpFinal: 0,
@@ -190,6 +191,6 @@ await api.post(`/battles/sessions/${sessionId}/complete`, {
 - [ ] Set `MONGODB_URI` to your Atlas/production cluster
 - [ ] Set `CORS_ORIGINS` to your frontend domain(s) only
 - [ ] Set `FLASK_ENV=production` and `FLASK_DEBUG=false`
-- [ ] Run with Gunicorn: `gunicorn -w 4 -b 0.0.0.0:8000 "app:create_app()"`
+- [ ] Run with Gunicorn on the same port the web app expects: `gunicorn -w 4 -b 0.0.0.0:5000 "app:create_app()"`
 - [ ] Add rate limiting (flask-limiter) for auth routes
 - [ ] Enable MongoDB authentication on the cluster
