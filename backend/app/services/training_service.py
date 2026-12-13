@@ -39,6 +39,24 @@ def submit_training_answer(user: User, session_id: str, data: dict) -> tuple[dic
     question = QuizQuestion.objects(id=question_id).first() if question_id else None
     if not question:
         return None, ["Question not found."]
+
+    if data.get("skipped"):
+        session.answers.append(TrainingAnswer(
+            phase       = phase_num,
+            question_id = question_id,
+            selected_id = None,
+            is_correct  = False,
+            xp_earned   = 0,
+        ))
+        session.skipped_count += 1
+        session.save()
+        return {
+            "isCorrect": False,
+            "xpEarned": 0,
+            "skipped": True,
+            "reveal": question.reveal(),
+        }, []
+
     is_correct = False
     if selected_id is not None:
         is_correct = any(str(o.id) == str(selected_id) and o.correct for o in question.options)

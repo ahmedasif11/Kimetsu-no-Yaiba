@@ -124,6 +124,7 @@ export const authApi = {
     affiliation?: string;
     title?: string;
     avatarUrl?: string;
+    bannerUrl?: string;
   }) => api.post<ApiSuccessResponse<AuthResponse>>('/auth/register', data),
 
   me: () => api.get<ApiSuccessResponse<ApiUser>>('/auth/me'),
@@ -254,24 +255,22 @@ export const trainingApi = {
   submitAnswer: (sessionId: string, data: {
     phaseNum: number;
     questionId: string;
-    selectedId: string;
+    selectedId?: string;
+    skipped?: boolean;
   }) =>
     api.post<ApiSuccessResponse<{
       isCorrect: boolean;
       xpEarned: number;
+      skipped?: boolean;
       reveal: AnswerReveal;
     }>>(`/training/sessions/${sessionId}/answers`, data),
-  completeSession: (sessionId: string, data: {
-    precision: number;
-    hr: number;
-    spirit: number;
-  }) =>
+  completeSession: (sessionId: string) =>
     api.post<ApiSuccessResponse<{
       sessionId: string;
       grade: string;
       totalXpEarned: number;
       updatedPlayer: ApiUser;
-    }>>(`/training/sessions/${sessionId}/complete`, data),
+    }>>(`/training/sessions/${sessionId}/complete`, {}),
   getHistory: (page = 1) =>
     api.get(`/training/history?page=${page}&per_page=10`),
 };

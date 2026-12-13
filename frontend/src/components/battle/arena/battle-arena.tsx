@@ -52,6 +52,7 @@ import {
 } from '@/lib/battle/battle-engine';
 import type { BattleTier } from '@/lib/types/battle';
 import { useBattleQuestions } from '@/lib/battle/use-battle-questions';
+import { LAST_BATTLE_KEY } from '@/lib/battle/last-result';
 
 // ── Hook: read ?id= from URL ───────────────────────────────────────
 function useBattleId(): string {
@@ -338,59 +339,60 @@ export default function BattleArena() {
     if (bs.stage !== 'victory' && bs.stage !== 'defeated') return;
     endHandledRef.current = true;
 
-    const outcome    = bs.stage === 'victory' ? 'victory' : 'defeated';
-    const bossHpFinal   = bs.bossHP;
-    const playerHpFinal = bs.playerHP;
-    const comboPeak     = comboPeakRef.current;
+    const preview = bs.stage === 'victory' ? 'victory' : 'defeated';
+    addLog({
+      text: 'RECORDING',
+      sub: 'The server is scoring the hits it stored',
+      type: preview === 'victory' ? 'success' : 'error',
+    });
 
-    if (outcome === 'victory') {
-      addLog({ text: 'VICTORY', sub: 'The corps is recording the hunt', type: 'success' });
-    } else {
-      addLog({ text: 'DEFEATED', sub: 'Retreating to command…', type: 'error' });
+    if (!sessionIdRef.current) {
+      toast.error('This fight was not recorded.');
+      router.push('/battle');
+      return;
     }
 
-    // Persist session to backend and sync player stats
-    if (sessionIdRef.current) {
-      battleApi.completeSession(sessionIdRef.current, outcome, {
-        bossHpFinal,
-        playerHpFinal,
-        comboPeak,
+    battleApi.completeSession(sessionIdRef.current, preview, {
+      bossHpFinal: bs.bossHP,
+      playerHpFinal: bs.playerHP,
+      comboPeak: comboPeakRef.current,
+    })
+      .then((res) => {
+        const result = res.data?.data;
+        const updated = result?.updatedPlayer;
+        if (updated) {
+          updatePlayer({
+            level:           updated.level,
+            xp:              updated.xp,
+            xpInLevel:       updated.xpInLevel ?? 0,
+            xpToNextLevel:   updated.xpToNextLevel,
+            rank:            updated.rank,
+            rankNumeric:     updated.rankNumeric,
+            demonsSlain:     updated.demonsSlain,
+            duelsWon:        updated.duelsWon,
+            missionsCleared: updated.missionsCleared,
+            totalBattles:    updated.totalBattles,
+          });
+        }
+        if (result?.outcome === 'victory') {
+          sessionStorage.setItem(LAST_BATTLE_KEY, JSON.stringify({
+            xpEarned: result.xpEarned,
+            rank: updated?.rank ?? '',
+            level: updated?.level ?? 1,
+            bossName: bossConfig.name,
+          }));
+          toast.success(`Victory recorded. +${result.xpEarned} XP`);
+          router.push('/battle/victory');
+          return;
+        }
+        toast.error('Defeated — the record awards no XP');
+        router.push('/battle');
       })
-        .then((res) => {
-          const result = res.data?.data;
-          const updated = result?.updatedPlayer;
-          if (result?.outcome === 'victory') {
-            toast.success(`Victory recorded. +${result.xpEarned} XP`, { duration: 2000 });
-          } else {
-            toast.error('Defeated — the record awards no XP', { duration: 2000 });
-          }
-          if (updated) {
-            updatePlayer({
-              level:           updated.level,
-              xp:              updated.xp,
-              xpInLevel:       updated.xpInLevel ?? 0,
-              xpToNextLevel:   updated.xpToNextLevel,
-              rank:            updated.rank,
-              rankNumeric:     updated.rankNumeric,
-              demonsSlain:     updated.demonsSlain,
-              duelsWon:        updated.duelsWon,
-              missionsCleared: updated.missionsCleared,
-              totalBattles:    updated.totalBattles,
-            });
-          }
-        })
-        .catch(() => {
-          // Stats will sync on next page load via syncFromServer
-          syncFromServer();
-        });
-    } else {
-      // Session never created — at minimum sync stats
-      syncFromServer();
-    }
-
-    const delay = outcome === 'victory' ? 2200 : 2500;
-    const dest  = outcome === 'victory' ? '/battle/victory' : '/battle';
-    setTimeout(() => router.push(dest), delay);
+      .catch(() => {
+        toast.error('The fight could not be recorded.');
+        syncFromServer();
+        router.push('/battle');
+      });
   }, [bs.stage, bs.bossHP, bs.playerHP, bossConfig, router, addLog, updatePlayer, syncFromServer]);
 
   // ── Derived flags ──────────────────────────────────────────────
@@ -426,26 +428,15 @@ export default function BattleArena() {
         </div>
       )}
 
-      {/* Victory overlay */}
-      {bs.stage === 'victory' && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 backdrop-blur-md">
+      {(bs.stage === 'victory' || bs.stage === 'defeated') && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-md">
           <div className="text-center animate-in fade-in zoom-in duration-500">
-            <h2 className="font-display-xl text-6xl text-primary uppercase tracking-widest drop-shadow-[0_0_30px_var(--glow-color)]">
-              VICTORY
+            <h2 className="font-display-xl text-5xl text-primary uppercase tracking-widest">
+              Recording
             </h2>
-            <p className="font-label-sm text-secondary mt-4 tracking-widest uppercase">
-              The corps is recording the hunt…
+            <p className="font-label-sm text-on-surface-variant mt-4 tracking-widest uppercase">
+              Scoring the hits the server stored
             </p>
-          </div>
-        </div>
-      )}
-
-      {/* Defeated overlay */}
-      {bs.stage === 'defeated' && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 backdrop-blur-md">
-          <div className="text-center animate-in fade-in zoom-in duration-500">
-            <h2 className="font-display-xl text-6xl text-error uppercase tracking-widest">DEFEATED</h2>
-            <p className="font-label-sm text-on-surface-variant mt-4 tracking-widest uppercase">Retreating to command…</p>
           </div>
         </div>
       )}
