@@ -10,6 +10,14 @@ from ...utils.response import success_response, error_response
 quiz_bp = Blueprint("quiz", __name__)
 
 
+def _drill_refusal(level: int, question: dict) -> str | None:
+    """None when this level may read the question. The lock sentence when it may not."""
+    module = (question.get("module") or "").strip()
+    if not module:
+        return None
+    return module_lock_error(level, module)
+
+
 @quiz_bp.get("/battle")
 @jwt_required_user
 def battle_questions(current_user):
@@ -42,6 +50,9 @@ def get_question(current_user, question_id):
     q = get_question_by_id(question_id)
     if not q:
         return error_response("Question not found", ["NOT_FOUND"], 404)
+    refusal = _drill_refusal(current_user.level, q)
+    if refusal:
+        return error_response(refusal, [refusal], 400)
     return success_response(q, "Question retrieved")
 
 
@@ -52,6 +63,12 @@ def verify(current_user, question_id):
     selected = data.get("selectedOptionId")
     if selected is None:
         return error_response("selectedOptionId is required", ["MISSING_FIELD"], 400)
+    q = get_question_by_id(question_id)
+    if not q:
+        return error_response("Question not found.", ["NOT_FOUND"], 404)
+    refusal = _drill_refusal(current_user.level, q)
+    if refusal:
+        return error_response(refusal, [refusal], 400)
     is_correct, err, reveal = verify_answer(question_id, int(selected))
     if err:
         return error_response(err, ["NOT_FOUND"], 404)

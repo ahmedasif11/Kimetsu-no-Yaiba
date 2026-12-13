@@ -9,7 +9,7 @@ The repository declares ranges. It does not pin every install to one number.
 | Piece | What the repo says | What was used to re-run the tests |
 | --- | --- | --- |
 | Python | 3.11 or newer. GitHub Actions uses 3.12 | 3.12.3 |
-| pytest | `pytest>=8.0.0` | 9.2.0. **9 passed** |
+| pytest | `pytest>=8.0.0` | 9.2.0. **10 passed** |
 | Flask | `flask>=3.0.0` | 3.1.3 |
 | Flask-CORS | `flask-cors>=4.0.0` | 6.0.5 |
 | Flask-JWT-Extended | `flask-jwt-extended>=4.6.0` | 4.7.4 |
@@ -60,7 +60,7 @@ Tests, from `backend/`, with the virtualenv active:
 python -m pytest
 ```
 
-The nine tests do not need MongoDB. Frontend typecheck, from `frontend/`:
+The ten tests do not need MongoDB. Frontend typecheck, from `frontend/`:
 
 ```bash
 npm run typecheck
@@ -73,7 +73,7 @@ GitHub Actions runs `python -m pytest` on Python 3.12. It does not run `npm run 
 - During a fight the health bars move in the browser. The result page, the XP, and the win follow the server replay of stored hits.
 - A drill session returns `phaseBonus` (75, 100, 150). That bonus is never added. A perfect drill is 900 XP.
 - Portraits, banners, and the card art are remote `lh3.googleusercontent.com` addresses. They are not in the repository, and no creator or licence is recorded here. If the addresses fail, the art disappears. Play does not depend on the files being local.
-- The nine tests cover rank math, hidden answer keys, the battle replay, and the drill level locks. They do not grade a drill, and they do not open a browser. The drill grade and the screens were checked in the browser walkthrough cited in the report.
+- The ten tests cover rank math, hidden answer keys, the battle replay, and the drill level locks, including fetch and verify of one question. They do not grade a drill, and they do not open a browser. The drill grade and the screens were checked in the browser walkthrough cited in the report.
 - This copy of the demo has no screenshots. MongoDB was not available when the notes were written, so the app was not started again for pictures.
 - `backend/requirements.txt` is minimum versions, not a lock. The production note in `backend/README.md` runs Gunicorn on port 5000, the same port as `python run.py`.
 
@@ -85,7 +85,7 @@ Checked against the code on this branch. Where a note and a test talk about the 
 | --- | --- | --- | --- | --- |
 | Landing card carries flame, water, or sun into signup | Yes | Yes | Yes | Browser walkthrough |
 | Three drills, own questions, study note first, form named after commit | Yes | Yes | Yes | Browser walkthrough |
-| Sword locked until level 2, focus until level 3 | Yes | Yes. The server refuses the module | Yes | `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted`. The cards were checked in the earlier browser walkthrough |
+| Sword locked until level 2, focus until level 3 | Yes | Yes. The server refuses the module, including one question | Yes | `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` and `test_fetching_and_verifying_a_drill_question_follows_the_level_gate`. The cards were checked in the earlier browser walkthrough |
 | Perfect drill is grade S and 900 XP. `phaseBonus` is returned and not added | Yes | Yes | Yes | Browser walkthrough. The 900 is also the seeded rates (2×100 + 2×150 + 2×200). No pytest covers the drill grade |
 | Five correct hits beat Hand Demon and pay 300 XP | Yes | Yes | Yes | `test_five_correct_answers_defeat_the_hand_demon` |
 | No stored hits: defeat, 0 XP, victory page does not announce a win | Yes | Yes | Yes | `test_no_actions_is_a_defeat_with_no_xp` for the XP and the defeat. The page is the browser walkthrough |

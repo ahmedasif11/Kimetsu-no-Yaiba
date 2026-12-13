@@ -29,7 +29,7 @@ The play sequence is enroll, drill, boss, leaderboard.
 
 **Enroll.** The landing page offers flame, water, and sun. Choosing a card opens signup with that style already selected. The account stores the style, the slayer name, the title, and the affiliation. A new slayer is level 1, rank Mizunoto, with 0 XP.
 
-**Drill.** Breathing, sword, and focus are three cards. Each opens its own six questions, two in each of Foundation, Refinement, and Mastery. Sword stays locked until level 2 and focus until level 3. The dojo cards show that lock, and the training API refuses the same modules: it will not return that module's questions, and it will not start the session. Breathing stays available at level 1. A slayer at level 2 can start sword. Focus stays locked until level 3.
+**Drill.** Breathing, sword, and focus are three cards. Each opens its own six questions, two in each of Foundation, Refinement, and Mastery. Sword stays locked until level 2 and focus until level 3. The dojo cards show that lock, and the training API refuses the same modules: it will not return that module's questions, and it will not start the session. Fetching one question or verifying an answer uses the same levels. `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` will not return a locked drill's prompt or its answer. Breathing stays available at level 1. A slayer at level 2 can start sword. Focus stays locked until level 3.
 
 A correct answer pays the phase rate from the seed: 100, then 150, then 200 XP, two questions each. Six correct answers are 900 XP and grade S. That 900 XP reaches level 2, which opens the sword card. A second perfect drill reaches level 3, which opens focus. Grades below a perfect run are A at 83% and above, B at 66%, C at 50%, and D below that.
 
@@ -55,7 +55,7 @@ GitHub Actions (`.github/workflows/tests.yml`) runs the pytest suite on Python 3
 
 ## Tests
 
-The suite is nine tests. They do not need MongoDB. They call the replay function, the question serializer, the rank function, and the drill level gate directly.
+The suite is ten tests. They do not need MongoDB. They call the replay function, the question serializer, the rank function, and the drill level gate. One test calls `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` with stand-in questions, so those routes are checked without MongoDB.
 
 Run from `backend/`:
 
@@ -63,7 +63,7 @@ Run from `backend/`:
 python -m pytest
 ```
 
-On Python 3.12.3, with pytest 9.2.0, that command reported **9 passed**.
+On Python 3.12.3, with pytest 9.2.0, that command reported **10 passed**.
 
 | Test | What it checks |
 | --- | --- |
@@ -76,8 +76,9 @@ On Python 3.12.3, with pytest 9.2.0, that command reported **9 passed**.
 | `test_later_phases_use_their_own_damage` | Akaza's second phase uses that phase's damage, not the first phase's. |
 | `test_volt_dash_is_counted` | A stored Volt Dash is counted in the replay. Four correct hits plus Volt Dash leave Hand Demon at 5% and are not a win. |
 | `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` | Level 1 can start breathing and cannot start sword. Level 2 can start sword and cannot start focus. Level 3 can start focus. |
+| `test_fetching_and_verifying_a_drill_question_follows_the_level_gate` | `GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` refuse sword below level 2 and focus below level 3. Level 2 may open sword, level 3 may open focus, and breathing is open at level 1. A question with no module is not refused. A refusal does not return the prompt or the answer, and it does not award XP. |
 
-These nine tests do not grade a drill and do not open a browser. The drill total of 900 XP follows from the seeded rates (2 × 100 + 2 × 150 + 2 × 200) and from `complete_training_session`, which adds only the per-answer XP. Hand Demon still pays 300 XP.
+These ten tests do not grade a drill and do not open a browser. The drill total of 900 XP follows from the seeded rates (2 × 100 + 2 × 150 + 2 × 200) and from `complete_training_session`, which adds only the per-answer XP. Hand Demon still pays 300 XP.
 
 ### Browser walkthrough
 
@@ -93,7 +94,7 @@ A browser walkthrough of this branch was run against MongoDB on localhost, seede
 - `phase_bonus` came back with the session and was not added to the experience.
 - The health bars moved during the fight. The result page followed the server.
 
-That walkthrough is the source for the drill grade, the card locks, the victory page, the leaderboard, and settings. This document pass re-ran the tests (nine passed). It did not repeat the browser session. The server refusal of a locked drill is `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted`, not a new browser check. MongoDB is not installed in the environment where these notes were written, so there are no new screenshots. The steps are in [demo/script.md](demo/script.md).
+That walkthrough is the source for the drill grade, the card locks, the victory page, the leaderboard, and settings. This document pass re-ran the tests (ten passed). It did not repeat the browser session. The server refusal of a locked drill is `test_a_drill_below_its_level_is_refused_and_a_high_enough_level_is_accepted` and `test_fetching_and_verifying_a_drill_question_follows_the_level_gate`, not a new browser check. MongoDB is not installed in the environment where these notes were written, so there are no new screenshots. The steps are in [demo/script.md](demo/script.md).
 
 ## Limitations
 

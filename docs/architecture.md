@@ -16,7 +16,7 @@ backend/
   tests/
     test_battle_resolution.py    replay of a fight
     test_questions_and_rank.py   hidden answers and rank math
-    test_training_locks.py       sword and focus level gates
+    test_training_locks.py       sword and focus level gates, including one question
   app/
     __init__.py                  application factory and blueprints
     config/                      environment
@@ -75,6 +75,8 @@ The dojo has three cards. Breathing is open at level 1. Sword stays locked until
 
 `GET /api/v1/quiz/training?module=sword` returns an error while the slayer is below level 2, so the sword questions are not sent. `POST /api/v1/training/sessions` with `{ "module": "sword" }` returns the same kind of error, and no session is created. Focus is refused until level 3. Breathing is accepted from level 1. A request that names no module returns only questions from drills this level can start. Opening `/dojo/training?module=sword` directly does not load the sword questions until level 2.
 
+`GET /api/v1/quiz/:id` and `POST /api/v1/quiz/:id/verify` use the same rule for one question. A sword question is refused below level 2, and a focus question below level 3, so the prompt and the answer are not sent. Breathing is returned at level 1. A question with no module, such as a battle question, is not a drill and is not refused here. These two routes do not award XP.
+
 Each card opens `/dojo/training?module=breathing`, `sword`, or `focus`. The page asks `GET /api/v1/quiz/training?module=...` and, when the module is open, shows that module's six questions: two Foundation, two Refinement, two Mastery. A study note is on the question before the player answers.
 
 The screen posts every answer, including a skip:
@@ -128,7 +130,7 @@ After a drill, a battle, or a profile save, the server upserts that slayer's row
 | --- | --- |
 | Password length, unique email and name, breathing style | Server, on register and on profile save |
 | Style carried from the landing card | Browser puts `?style=` on the signup URL. The server stores the style the form submits |
-| Sword locked until level 2, focus until level 3 | Server, when the questions are loaded and when the session starts. The dojo cards use the same levels |
+| Sword locked until level 2, focus until level 3 | Server, when the questions are loaded, when one drill question is fetched or verified, and when the session starts. The dojo cards use the same levels |
 | Boss locked until its required level | Server, when the session starts |
 | Answer key hidden until the player commits | Server. The public payload has no `correct` flag. `reveal` comes back with the graded answer |
 | Drill grade and drill XP | Server, from the answers it stored. The summary shows that grade and that total |
