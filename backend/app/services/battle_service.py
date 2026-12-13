@@ -128,9 +128,7 @@ def complete_battle(user: User, session_id: str, data: dict) -> tuple[dict | Non
 
     user.total_battles += 1
     if outcome == "victory":
-        user.demons_slain     += 1
-        user.duels_won        += 1
-        user.missions_cleared += 1
+        user.demons_slain += 1
 
     new_xp = user.xp + xp_earned
     progression = compute_level_and_rank(new_xp)
