@@ -10,7 +10,7 @@ import {
   type PhaseConfig,
 } from '@/lib/dojo/training-session';
 
-export function useTrainingQuestions() {
+export function useTrainingQuestions(moduleId?: string) {
   const [questions, setQuestions] = useState<TrainingQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +19,7 @@ export function useTrainingQuestions() {
     let cancelled = false;
 
     quizApi
-      .getTrainingQuestions()
+      .getTrainingQuestions(moduleId)
       .then((res) => {
         if (cancelled) return;
         const data = res.data?.data;
@@ -43,7 +43,7 @@ export function useTrainingQuestions() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [moduleId]);
 
   const phases: PhaseConfig[] = useMemo(() => {
     if (questions.length === 0) return TRAINING_PHASES;

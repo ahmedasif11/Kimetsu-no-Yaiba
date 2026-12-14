@@ -20,11 +20,11 @@ export function mapApiToScenario(q: QuizQuestion, idx: number): QuizScenario {
     tier: (q.tier as BattleTier) ?? 'normal',
     bossAction: q.bossAction ?? pickBossAction(idx),
     question: q.question,
+    lesson: q.lesson ?? '',
     options: q.options.map((opt) => ({
       id: opt.id,
       form: opt.form,
       name: opt.name,
-      correct: opt.correct,
     })),
   };
 }

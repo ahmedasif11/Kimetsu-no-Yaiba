@@ -32,24 +32,26 @@ def register_error_handlers(app):
 
     @app.errorhandler(422)
     def unprocessable(e):
-        return jsonify({"success": False, "message": "Unprocessable entity", "data": None, "errors": [str(e)]}), 422
+        return jsonify({"success": False, "message": "Unprocessable entity", "data": None, "errors": ["UNPROCESSABLE"]}), 422
 
     @app.errorhandler(500)
     def internal_error(e):
-        return jsonify({"success": False, "message": "Internal server error", "data": None, "errors": [str(e)]}), 500
+        app.logger.exception("Internal server error")
+        return jsonify({"success": False, "message": "Internal server error", "data": None, "errors": ["INTERNAL_ERROR"]}), 500
 
     @app.errorhandler(ValidationError)
     def mongoengine_validation(e):
-        return jsonify({"success": False, "message": "Validation error", "data": None, "errors": [str(e)]}), 422
+        return jsonify({"success": False, "message": "Validation error", "data": None, "errors": ["VALIDATION_ERROR"]}), 422
 
     @app.errorhandler(DoesNotExist)
     def mongoengine_not_found(e):
-        return jsonify({"success": False, "message": "Resource not found", "data": None, "errors": [str(e)]}), 404
+        return jsonify({"success": False, "message": "Resource not found", "data": None, "errors": ["NOT_FOUND"]}), 404
 
     @app.errorhandler(NotUniqueError)
     def mongoengine_not_unique(e):
-        return jsonify({"success": False, "message": "Duplicate resource", "data": None, "errors": [str(e)]}), 409
+        return jsonify({"success": False, "message": "Duplicate resource", "data": None, "errors": ["DUPLICATE"]}), 409
 
     @app.errorhandler(OperationError)
     def mongoengine_operation(e):
-        return jsonify({"success": False, "message": "Database operation failed", "data": None, "errors": [str(e)]}), 500
+        app.logger.exception("Database operation failed")
+        return jsonify({"success": False, "message": "Database operation failed", "data": None, "errors": ["DATABASE_ERROR"]}), 500

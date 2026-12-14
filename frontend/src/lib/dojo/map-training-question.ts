@@ -20,7 +20,6 @@ export function mapApiToTrainingQuestion(
   index: number
 ): TrainingQuestion {
   const phaseNum = inferPhaseNum(q.bossAction ?? '', index);
-  const correct = q.options.find((o) => o.correct);
 
   return {
     id: q.id,
@@ -28,11 +27,12 @@ export function mapApiToTrainingQuestion(
     phase: inferPhaseLabel(phaseNum),
     title: q.bossAction ?? `Technique ${index + 1}`,
     text: q.question,
+    lesson: q.lesson ?? '',
     options: q.options.map((o) => ({
       id: String(o.id),
       text: `${o.form}: ${o.name}`,
     })),
-    correct: correct ? String(correct.id) : '',
+    correct: '',
   };
 }
 

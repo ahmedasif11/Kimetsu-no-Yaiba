@@ -13,7 +13,7 @@ export default function Header() {
 
       <div className="flex items-center gap-2 sm:gap-4 flex-wrap justify-end">
         <button
-          onClick={() => router.push('/auth/login')}
+          onClick={() => router.push('/auth/signup')}
           className="px-4 sm:px-6 py-2 font-label-sm font-bold uppercase tracking-wider transition-all duration-200 hover:brightness-110 hover:scale-[0.98] active:scale-95"
           style={{
             backgroundColor: 'var(--primary-color)',

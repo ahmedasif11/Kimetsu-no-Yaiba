@@ -20,6 +20,7 @@ class TrainingSession(Document):
     meta = {"collection": "training_sessions", "indexes": ["user", "created_at"]}
 
     user            = ReferenceField(User, required=True)
+    module          = StringField(default="")  # breathing | sword | focus
     outcome         = StringField(choices=["complete", "in_progress"], default="in_progress")
     grade           = StringField(default=None)   # S | A | B | C | D
     total_xp_earned = IntField(default=0)
